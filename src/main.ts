@@ -15,8 +15,9 @@ function app() {
 	const CAT: {[k: string]: string} = { white: '白技', gold: '金技', inherit: '繼承固有', unique: '固有', evo: '進化', debuff: '降速', event: '活動' };
 	const COLS = [['b', '平均'], ['lo', '最差'], ['hi', '最好']];
 	const DIST = ['', '短距離', '一哩', '中距離', '長距離'];
-	const S: any = { venue: 10006, course: 10606, view: 'tool', event: 'cm40', style: 'senkou', wis: WIS, by: 'b', cats: ['white', 'gold'], q: '', eff: '', per: 0, norival: false, limit: 60, open: '' };
-	try { Object.assign(S, JSON.parse(localStorage.getItem('bashin') || '{}'), { q: '', open: '', limit: 60 }); } catch {}
+	const S: any = { venue: 10006, course: 10606, view: 'guide', event: 'cm40', style: 'senkou', wis: WIS, by: 'b', cats: ['white', 'gold'], q: '', eff: '', per: 0, norival: false, limit: 60, open: '' };
+	try { Object.assign(S, JSON.parse(localStorage.getItem('bashin') || '{}'), { view: 'guide', q: '', open: '', limit: 60 }); } catch {}
+	// 進站一律先到賽事攻略，不記上次停在哪個分頁；網址有指定才照網址
 	// 網址：#10807-sasi 開賽道，#cm40 開賽事攻略
 	function fromHash() {
 		const [hc, hs] = location.hash.slice(1).split('-'), at = courses[hc];
