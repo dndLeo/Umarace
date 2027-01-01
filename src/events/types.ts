@@ -1,7 +1,7 @@
 // 攻略資料格式。技能一律寫台服名稱，身距數字由程式帶入；打包時會檢查每個名稱都查得到。
 export type Pick = [string, string?];          // [技能名, 說明]
 export type Style = 'nige' | 'senkou' | 'sasi' | 'oikomi';
-export type Char = { name: string, look: string, style: Style, tier: string, date: string, why: string, own?: string, evo?: string[] };
+export type Char = { name: string, look: string, style: Style, tier: string, date: string, why: string, own?: string, evo?: string[], /** 換過卡的馬才寫：[不進溫存, 全程追比, 一個白回抵, 一個金回抵]，照 tools/stamina.mjs 最後印的填 */ need?: [number, number, number, number] };
 /** 支援卡：[卡片ID, 分級, 理由, 二選一時指定要選的技能?]；沒指定就由程式挑身距最高的。名稱、上線日、給什麼技能由打包時帶入 */
 export type Use = '必備' | '優先' | '自由' | '替換';
 export type CardPick = [number, Use, string, string?];
@@ -13,8 +13,8 @@ export type Plan = {
 	styles: { [k in Style]: { verdict: string, why: string, must: Pick[], good: string[], inherit: Pick[], cards?: string, deck?: CardPick[], stud?: CardPick[], stats: string } },
 	/** 加速度建議湊到多少（含固有） */
 	accel: string,
-	/** 各腳質：加速合計 0.2、0.4、0.6、0.8、1.0 各快幾身（tools/accel.mjs），和建議怎麼湊 */
-	accels: { [k in Style]: [number[], string] },
+	/** 各腳質：加速合計 0.2、0.4、0.6、0.8、1.0 各快幾身（tools/accel.mjs） */
+	accels: { [k in Style]: number[] },
 	chars: Char[], stats: [string, string][], tables?: Table[], team: string[], trap: Trap[], dates?: [string, string][], sources: [string, string][]
 };
 export type Event = { id: string, kind: 'cm' | 'loh', no: number, name: string, course: number, season: number, weather: number, ground: number, est: string, jp: string, plan?: Plan };
@@ -25,3 +25,5 @@ export const KG = (name: string, id: string): [string, string] => ['kamigame ' +
 export const START: [string, string][] = [['uma.guide 走位技能（英文）', 'https://uma.guide/guides/skills-lane-movement'], ['N1729 逃馬三件套因子', 'https://n1729.com/umamusume-aoharu-leading-skills/'], ['GameWith 迴避危險', 'https://gamewith.jp/uma-musume/article/show/266304'], ['ウマ娘ラボ 開跑限速（PDM）', 'https://umamusumelabo.com/beginner/pacedownmode'], ['20マンモス 開跑限速的解除條件', 'https://note.com/200000is/n/n29b4c3df5cae'], ['ウマ娘ラボ 綠技與打好基礎', 'https://umamusumelabo.com/ikusei/chanmi-insigensen-202507']];
 /** 無人島建築順序的依據（src/island.ts），用無人島卡組的攻略附上 */
 export const ISLAND: [string, string][] = [['ウマ娘ラボ 無人島施設建設', 'https://umamusumelabo.com/beginner/mujintou-build'], ['kamigame 無人島攻略', 'https://kamigame.jp/umamusume/page/370932836061955238.html'], ['BWIKI 無人島劇本', 'https://wiki.biligame.com/umamusume/%E6%97%A0%E4%BA%BA%E5%B2%9B%E5%89%A7%E6%9C%AC%E7%AE%80%E4%BB%8B']];
+/** 溫泉鄉劇本的來源 */
+export const ONSEN: [string, string][] = [['kamigame 溫泉鄉挖掘順序', 'https://kamigame.jp/umamusume/page/ID_K.html'], ['Game8 溫泉鄉攻略', 'URL_G8'], ['GameWith 溫泉鄉攻略', 'URL_GW'], ['ウマ娘ラボ 溫泉鄉', 'URL_L'], ['wpstud 溫泉鄉（中文）', 'URL_W']];

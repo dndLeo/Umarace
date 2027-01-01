@@ -125,10 +125,14 @@ export function wares(x: ReturnType<typeof lineup>, s: Skills) {
 export type Order = { name: string, look: string, evo: [string, string, number | null, boolean, string[]][], total: number, take: [string, number, number, string][], drop: [string, boolean, string][], weak: [string, number, number, number][], cp: [string, number][], deck: number[], swap: { out: number, in: number, up: number, own: boolean, more: string[], less: string[] }[] };
 
 /** 劇本進化：有選中的金技、達成條件，育成完可以挑 max 個進化成粉技，和角色自己的進化分開算。用卡組裡的友人卡判斷是哪個劇本 */
-const island = '最終評價會拿到「大好評」', all = '每次無人島評價會都拿到「大好評」';
+const island = '最終評價會拿到「大好評」', all = '每次無人島評價會都拿到「大好評」', bath = '第 3 次湯浴會拿到「好湯」以上', baths = '每次湯浴會都拿到「好湯」以上';
 export const SCENARIO: { name: string, friend: string, max: number, limit: string, evo: [string, string, string][] }[] = [{
 	name: '無人島', friend: '塔可拜茵', max: 2, limit: '中、長距離',
 	evo: [['411011', '203651', `學 2 個中距離或長距離技能；${island}`], ['411021', '203661', `學 2 個中距離或長距離技能；${island}`], ['411031', '202721', all], ['411041', '200511', all], ['411051', '202101', `學 2 個中距離技能；${island}`], ['411061', '200721', `學 2 個中距離技能；${island}`]]
+}, {
+	// 進化技能和部分金技台服還沒譯名，暫用名稱在 tools/soon.py
+	name: '溫泉鄉', friend: '保科健子', max: 2, limit: '',
+	evo: [['412011', '201662', baths], ['412021', '200531', `學 2 個逃馬技能；${bath}`], ['412031', '204001', `學 2 個先行技能；${bath}`], ['412041', '202791', baths], ['412051', '203361', `學 2 個差馬或追馬技能；${bath}`]]
 }];
 export const scenarioOf = (war: number[], cards: { [id: string]: Card }) => SCENARIO.find(s => war.some(c => cards[c].name == s.friend));
 
@@ -156,7 +160,8 @@ export function greens(ids: number[], cards: { [id: string]: Card }, raw: any, e
 	const by = new Map<string, Green>();
 	for (const id of ids.flatMap(x => [...cards[x].event, ...cards[x].hint]).map(String)) {
 		const s = raw[id]; if (!s || !/^10\d\d[12]$/.test(s.icon) || !['white', 'gold'].includes(s.cat)) continue;
-		const r = s.raw.flatMap((x: string[]) => x[1].split('@').map(check)).filter((x: string | null) => x != null) as string[];
+		// core.ts 沒處理的技能（算不出身距）沒有 raw，條件還是原式
+		const r = (s.raw ?? s.alternatives.map((x: any) => [x.precondition, x.condition])).flatMap((x: string[]) => x[1].split('@').map(check)).filter((x: string | null) => x != null) as string[];
 		if (r.length && !by.has(series(id))) by.set(series(id), { id, name: s.name.replace(/[○◎]$/, ''), luck: r.includes('') ? '' : r[0] });
 	}
 	return [...by.values()].sort((a, b) => +!!a.luck - +!!b.luck);

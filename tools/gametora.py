@@ -156,15 +156,19 @@ def choices():
             if sum(map(bool, o)) > 1: out.setdefault(c, []).append(o)
     return out, lv
 
+# 台服還沒有名稱、但攻略要先用到的卡：{卡片ID: 顯示名稱}
+SOON_CARDS = {30276: '保科健子'}
+
 def cards():
     """台服已上線或已有預估日期的 SSR、SR：名稱、種類、上線日、滿凸數值、事件技能、提示技能（只留台服已實裝的）。pick＝事件技能裡只能選一邊的；lv＝事件給的提示級數（1 級不列）"""
     s = usable(); two, lv = choices(); ban = {b['support_id']: b for b in load('gacha/support_banners')}; out = {}; g = {str(x['id']): x for x in load('skills')}
     for x in load('support-cards'):
         tw = (ban.get(x['support_id']) or {}).get('banners', {}).get('zh_tw') or []
         d = x.get('release_zh_tw') or (day(min(b['start'] for b in tw)) if tw else None)
-        if x['rarity'] < 2 or not d or not x.get('name_tw'): continue
+        name = x.get('name_tw') or SOON_CARDS.get(x['support_id'])
+        if x['rarity'] < 2 or not d or not name: continue
         ok = lambda ids: [i for i in ids or [] if str(i) in s]
-        c = out[x['support_id']] = {'name': x['name_tw'], 'type': x['type'], 'rare': x['rarity'], 'date': d, 'v': stats(x), 'event': ok(x.get('event_skills')), 'hint': ok((x.get('hints') or {}).get('hint_skills'))}
+        c = out[x['support_id']] = {'name': name, 'type': x['type'], 'rare': x['rarity'], 'date': d, 'v': stats(x), 'event': ok(x.get('event_skills')), 'hint': ok((x.get('hints') or {}).get('hint_skills'))}
         pick = [p for p in ([ok(o) for o in e] for e in two.get(x['support_id'], [])) if sum(map(bool, p)) > 1]
         if pick: c['pick'] = pick
         up = {i: v for i, v in lv.get(x['support_id'], {}).items() if v > 1 and str(i) in s}

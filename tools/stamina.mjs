@@ -6,7 +6,8 @@ const { Bench, STYLES, PREPARED, spread, GameHpPolicy, NoopHpPolicy, RaceSolver,
 const [ev, ...rest] = process.argv.slice(2), e = EVENTS.find(x => x.id == ev), [speed = 1850, power = 1700, guts = 1600, wisdom = 1300] = rest.map(Number);
 const DT = 1 / 15, MID = { int32: () => 0x80000000, random: () => 0.5, uniform: n => Math.floor(n / 2) }, NAME = { nige: '逃', senkou: '先', sasi: '差', oikomi: '追' };
 const parser = getParser(conditionsWithActivateCountsAsRandom), info = infoOf(skills, PREPARED), res = JSON.parse(fs.readFileSync(`data/results/${e.course}.json`)), benches = {}, pools = {}, settled = {};
-const main = st => (e.plan?.styles[st].deck ?? []).filter(x => x[1] != '替換').map(x => x[0]);
+let swapped = null; // 算換過卡的馬時，改用牠的六張
+const main = st => swapped ?? (e.plan?.styles[st].deck ?? []).filter(x => x[1] != '替換').map(x => x[0]);
 // 二選一的事件只算選的那邊
 const gains = st => gainOf(info, id => res[st][id] && { b: res[st][id][0], lo: 0, hi: 0 }, e, st), mine = st => settled[st] ??= settleWar(main(st), cards, info, gains(st), wants(e.plan?.styles[st].deck)).cards;
 const healOf = id => Math.max(0, ...skills[id].alternatives.flatMap(a => a.effects.filter(x => x.type == 9 && x.target == 1).map(x => x.modifier / 100)));
@@ -65,7 +66,13 @@ for (const st of Object.keys(NAME)) {
   console.log(`  追比幾身 ${[600, 900, 1200, 1400, 1600].map(g => `意${g} ${gap(R({ guts: g }), d(g)).toFixed(2)}`).join('、')}｜追比中 意1200→1400 ${gap(d(1200), d(1400)).toFixed(2)}、沒追比 ${gap(R({ guts: 1200 }), R({ guts: 1400 })).toFixed(2)}｜力1500→1700 ${gap(R({ power: 1500, duel: true }), R({ power: 1700, duel: true })).toFixed(2)}｜速1650→1850 ${gap(R({ speed: 1650, duel: true }), R({ speed: 1850, duel: true })).toFixed(2)}｜全速衝刺 ${gap(n, R({ zenkai: true })).toFixed(2)}（${R({ zenkai: true }).hit?.toFixed(0)}m 起）`);
 }
 // 追比時一個回復技抵多少耐力：白回 1.5%、金回 5.5%，都在中途發動
-for (const st of Object.keys(NAME)) {
+const trade = (st, who) => {
   const fine = o => { let lo = 39, hi = 520; while (hi - lo > 1) { const m = lo + hi >> 1; duel(race(st, { duel: true, ...o, stamina: m * 5 })) ? hi = m : lo = m; } return hi * 5; }, a = fine({});
-  console.log(`${NAME[st]} 追比全程 ${a}｜一個白回抵 ${a - fine({ heal: 1.5 })}、一個金回抵 ${a - fine({ heal: 5.5 })}`);
+  console.log(`${NAME[st]}${who} 追比全程 ${a}｜一個白回抵 ${a - fine({ heal: 1.5 })}、一個金回抵 ${a - fine({ heal: 5.5 })}`);
+};
+for (const st of Object.keys(NAME)) trade(st, '');
+// 換過卡的馬（data/order.json 的 swap）各算一次，填進攻略 chars 的 need
+for (const [key, list] of Object.entries(JSON.parse(fs.readFileSync('data/order.json')))) if (key.startsWith(e.id)) for (const x of list) if (x.swap.length) {
+  const st = key.slice(e.id.length); swapped = x.deck; delete pools[st]; delete settled[st]; race(st, { stamina: rich });
+  console.log(`${x.name} 不進溫存 ${need(st, {}, r => r.full && r.left > 0.04)}`); trade(st, ` ${x.name}`);
 }

@@ -2,6 +2,7 @@
 // 用法: node tools/precompute.mjs            （自動開多個程序平行跑）
 //       ONLY=10613,10905 node tools/precompute.mjs  只重算指定賽道
 //       CAT=inherit node tools/precompute.mjs     只補算某一類技能，併進現有結果
+//       IDS=412011,412021 node tools/precompute.mjs  只補算指定技能，併進現有結果
 import { build } from 'esbuild';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,11 +18,11 @@ if (process.argv[2] == null) {
 } else {
   os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL);   // 不要拖慢電腦
   const [i, n] = process.argv.slice(2).map(Number);
-  const { Bench, PREPARED, STYLES, SKILLS } = await import('../' + out), CAT = process.env.CAT;
-  const ids = Object.keys(PREPARED).filter(id => !CAT || SKILLS[id].cat == CAT);
+  const { Bench, PREPARED, STYLES, SKILLS } = await import('../' + out), CAT = process.env.CAT, IDS = process.env.IDS?.split(',');
+  const ids = Object.keys(PREPARED).filter(id => (!CAT || SKILLS[id].cat == CAT) && (!IDS || IDS.includes(id)));
   const r2 = x => Math.round(x * 100) / 100 || 0;
   for (const c of Object.keys(JSON.parse(fs.readFileSync('data/courses.json', 'utf8'))).filter(c => !process.env.ONLY || process.env.ONLY.split(',').includes(c)).filter((_, k) => k % n == i)) {
-    const file = `${dir}/${c}.json`, res = CAT && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+    const file = `${dir}/${c}.json`, res = (CAT || IDS) && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
     for (const st of Object.keys(STYLES)) {
       const B = new Bench(+c, st), rows = res[st] ||= {};
       for (const id of ids) {
