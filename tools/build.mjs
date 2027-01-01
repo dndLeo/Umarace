@@ -27,7 +27,12 @@ const files = { skills: JSON.stringify(info0), details: JSON.stringify(Object.fr
 const odds = await build({ entryPoints: ['src/odds.ts'], bundle: true, minify: true, format: 'iife', target: 'es2021', charset: 'utf8', write: false, logLevel: 'error' }).then(r => r.outputFiles[0].text); files.odds = JSON.stringify(odds);
 const roster = JSON.parse(read('data/roster.json')), thumbs = new Set(fs.readdirSync('data/thumbs').map(f => f.replace('.webp', '')));
 { const lack = Object.keys(chars).filter(k => !roster[k]); if (lack.length) console.warn('技能配置推薦缺角色，請跑 tools/roster.py 和 tools/thumbs.py', lack.join('、')); }
-const planner = pic => JSON.stringify({
+// 回復技和加耐力的技能，身距表算不出來，技能配置推薦頁會照體力算：place＝看得到的場地條件（任何一條路都成立才算數）
+const tanks = Object.fromEntries(Object.entries(skills).filter(([, s]) => s.alternatives.some(a => a.effects.some(e => (e.type == 9 || e.type == 2) && e.target == 1 && e.modifier > 0))).map(([i, s]) => {
+  const raw = s.raw ?? s.alternatives.map(a => [a.precondition, a.condition]), own = infoOf({ [i]: { ...s, raw } }, { [i]: PREPARED[i] ?? { rival: false, premise: false, debuff: false } })[i];
+  return [i, { ...(PREPARED[i] ? {} : { info: { ...own, eff: 'heal', ...(owners[i] ? { who: owners[i] } : {}) } }), place: raw.flatMap(([, c]) => c.split('@').map(x => x.split('&').flatMap(t => { const m = /^(distance_type|running_style|ground_type|track_id|course_distance|rotation|is_basis_distance)(==|!=|>=|<=|>|<)(\d+)$/.exec(t); return m ? [[m[1], m[2], +m[3]]] : []; }))) }];
+}));
+const planner = pic => JSON.stringify({ tanks,
   roster: Object.fromEntries(Object.entries(roster).filter(([k]) => chars[k]).map(([k, v]) => [k, { ...v, kit: chars[k].own, evo: chars[k].evo }])), cards,
   names: Object.fromEntries(Object.entries(skills).filter(([, s]) => ['white', 'gold'].includes(s.cat)).map(([i, s]) => [i, { name: s.name, cat: s.cat, sp: s.sp }])), pics: Object.fromEntries([...thumbs].map(i => [i, pic(i)]))
 });
@@ -90,6 +95,8 @@ for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {
 // 每個角色的技能順序是 tools/order.mjs 先算好的；攻略或身距改過就提醒重算
 // 加速度：有幾種觸發條件取最高的
 const r3 = v => Math.round(v * 1000) / 1000, accel = i => r3(Math.max(...skills[i].alternatives.map(a => a.effects.reduce((v, y) => v + (y.type == 31 && y.target == 1 ? y.modifier / 1e4 : 0), 0))));
+// 起跑、中盤前段的加速幫不到終盤，不算
+const late = i => skills[i].alternatives.some(a => a.effects.some(y => y.type == 31 && y.target == 1) && /phase|corner|straight|slope|lastspurt|remain_distance|distance_rate>|change_order/.test(a.condition) && !/phase==0|^always==1$|phase(_laterhalf)?_random==1/.test(a.condition));
 const order = {}, saved = JSON.parse(read('data/order.json')), old = new Set(), lists = {};
 if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.parse(results[e.course]))) {
   const x = saved[j.key]?.find(y => y.name == j.name && y.look == j.look), n = i => (table[i] ?? skills[i]).name; // 進化前是純回復的金技不在 table
@@ -131,7 +138,6 @@ if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.pa
   // 速度技能：金技在前、白技（含繼承固有）在後，同一組裡照頁面寫的馬身由多到少，一樣多的照 CP 值（疊上去多幾身 ÷ PT）；一步點到金技的，白技沿用同一個 CP 值
   const isG = t => skills[t[0]].cat == 'gold', speed = rest.flatMap(t => split([t]).map(y => [y[0], y[1], y[2], y[3], t[2] / t[1]])).sort((a, b) => b[4] - a[4]);
   // 推薦加速：固有 > 自帶 > CP 值高的，湊到攻略的建議量（accel）。同系列只算最高階；起跑、中盤前段的加速幫不到終盤，不算
-  const late = i => skills[i].alternatives.some(a => a.effects.some(y => y.type == 31 && y.target == 1) && /phase|corner|straight|slope|lastspurt|remain_distance|distance_rate>|change_order/.test(a.condition) && !/phase==0|^always==1$|phase(_laterhalf)?_random==1/.test(a.condition));
   const picked = [], groups = {}; for (const t of [...fast, ...add]) { const g = groups[serOf(t)] ??= { key: serOf(t), cost: 0, up: 0, v: 0 }; g.cost += t[1]; g.up += t[2]; g.own ||= t[3] == '自帶'; if (late(now(t[0])) && accel(now(t[0])) > g.v) { g.v = accel(now(t[0])); g.name = skills[now(t[0])].name; } }
   // 開跑搶位：這隻馬換完卡的六張加自帶技能，綠技湊 3 個還差幾個（看運氣的不算）
   const ev = EVENTS.find(e => j.key.startsWith(e.id)), C = courses[j.course], P = greenCards[j.key], six = j.fit(x.deck).l.mine, greenOf = (list, from) => greens(list, from, skills, ev, j.st, C), mineG = greenOf(['me'], { me: { event: kit.own, hint: [] } }), lack = (l, has) => l.filter(y => !has.some(z => ser(z.id) == ser(y.id))), deckG = lack(greenOf(x.deck, six), mineG.filter(y => !y.luck)), ownG = lack(mineG, deckG), haveG = [...ownG, ...deckG], need = Math.max(0, 3 - haveG.filter(y => !y.luck).length);
