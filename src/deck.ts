@@ -2,7 +2,8 @@
 import type { Info, Row } from '@source';
 import type { Event, Style } from './events';
 import { fits, reachable } from './fits';
-export type Card = { name: string, type: string, rare: number, date: string, v: number[], event: number[], hint: number[], est?: number };
+export type Card = { name: string, type: string, rare: number, date: string, v: number[], event: number[], hint: number[], est?: number, pick?: number[][][] };
+export type Cards = { [id: string]: Card };
 type Skills = { [id: string]: Info };
 export type Got = { id: string, b: number, pt: number, sure: boolean, from: number[] };
 export const TYPE: { [k: string]: string } = { speed: '速', stamina: '耐', power: '力', guts: '意', intelligence: '智', friend: '友人', group: '團隊' };
@@ -15,6 +16,24 @@ const ladder = (id: string, s: Skills) => [1, 2, 3, 4].map(n => series(id) + n).
 const isGold = (id: string, s: Skills) => s[id].cat == 'gold';
 /** 系列裡最便宜的白技（有○就是○），也是會變成因子的那個 */
 export const base = (id: string, s: Skills) => { const w = ladder(id, s).filter(x => !isGold(x, s)); return w.find(x => /○$/.test(s[x].name)) || w[w.length - 1] || id; };
+
+/**
+ * 有些事件技能只能選一邊（cards.json 的 pick）。替整副卡挑出 value 最高的選法，回傳只留下拿得到的技能的卡片資料。
+ * want 是攻略指定要選的技能名稱。算 PT、金技、因子前都要先過這一關，否則會把兩邊都算進去
+ */
+export function settle(ids: number[], cards: Cards, s: { [id: string]: { name: string } }, value: (mine: Cards) => number, want: { [card: number]: string | undefined } = {}) {
+	const at = ids.flatMap(c => (cards[c].pick ?? []).map(o => { const i = want[c] ? o.findIndex(x => x.some(n => s[n]?.name == want[c])) : -1; return { c, o, i: Math.max(i, 0), fixed: i >= 0 }; }));
+	const make = () => { const mine = { ...cards }; for (const { c, o, i } of at) mine[c] = { ...mine[c], event: mine[c].event.filter(n => o[i].includes(n) || !o.some(x => x.includes(n))) }; return mine; };
+	let best = value(make());
+	for (let go = true; go;) { go = false; for (const x of at) if (!x.fixed) for (let j = 0; j < x.o.length; j++) { const old = x.i; if (j == old) continue; x.i = j; const v = value(make()); if (v > best + 1e-9) { best = v; go = true; } else x.i = old; } }
+	return { cards: make(), picks: at.map(({ c, o, i }) => ({ card: c, take: o[i].map(String), drop: o.filter((_, j) => j != i).flat().map(String) })) };
+}
+/** 戰馬卡的選法：有效身距合計最高 */
+export const settleWar = (ids: number[], cards: Cards, s: Skills, gain: (id: string) => number, want?: { [card: number]: string | undefined }) => settle(ids, cards, s, m => pool(ids, m, s, gain).reduce((a, x) => a + x.b, 0), want);
+/** 種馬卡的選法：想做的因子，金技來源算兩倍、事件給的比提示穩 */
+export const settleStud = (ids: number[], cards: Cards, s: Skills, list: string[], gain: (id: string) => number, want?: { [card: number]: string | undefined }) => settle(ids, cards, s, m => list.reduce((a, i) => a + gain(i) * Math.max(0, ...sources(i, ids, m, s).map(x => (x.gold ? 2 : 1) * (x.sure ? 0.8 : 0.5))), 0), want);
+/** 攻略指定的選擇（卡片第四格） */
+export const wants = (list: readonly (readonly [number, string, string, string?])[] = []) => Object.fromEntries(list.map(x => [x[0], x[3]]));
 
 /** 一副卡練得到的有效技能；同系列只留最好的一個，PT 含前置白技 */
 export function pool(ids: number[], cards: { [id: string]: Card }, s: Skills, gain: (id: string) => number): Got[] {
@@ -73,3 +92,41 @@ export function budget(got: Got[], factors: string[], s: Skills, value: (id: str
 	for (const x of all) if (cost(x) <= left) { left -= cost(x); take.push(x); } else drop.push(x);
 	return { cards, total, spare: PLAN.have - total, take: take.filter(x => !x.f).map(x => x.id), factors: take.filter(x => x.f).map(x => x.id), drop: drop.filter(x => !x.f).map(x => x.id) };
 }
+
+/** 綠技：開跑就發動的能力值技能（圖示 10xxx）。發動得了才算，luck＝要看閘位、人氣或對手的 */
+export type Green = { id: string, name: string, luck: string };
+const LUCK: [RegExp, string][] = [[/^post_number/, '看閘位'], [/^popularity|^running_style_equal/, '看人氣'], [/^random_lot/, '看機率'], [/^running_style_count/, '看同腳質人數'], [/^same_skill|^is_exist/, '看別人有沒有帶']];
+export function greens(ids: number[], cards: { [id: string]: Card }, raw: any, e: Event, st: Style, c: any): Green[] {
+	const now: { [k: string]: number } = {
+		rotation: c.turn, track_id: c.raceTrackId, ground_type: c.surface, distance_type: c.distanceType, is_basis_distance: +(c.distance % 400 == 0), corner_count: c.corners.length, is_tight_track: +!!c.tight,
+		is_dirtgrade: +[10101, 10103, 10104, 10105].includes(c.raceTrackId), season: e.season, weather: e.weather, ground_condition: e.ground, time: 2, running_style: ['', 'nige', 'senkou', 'sasi', 'oikomi'].indexOf(st), always: 1
+	};
+	// 回傳 null＝不會發動，空字串＝一定發動；天候場地隨機的 LoH，那類綠技不算
+	const check = (cond: string): string | null => {
+		let luck = '';
+		for (const t of cond.split('&')) {
+			const [, k, op, v] = /^([a-z_0-9]+)(==|!=|>=|<=|>|<)(-?\d+)$/.exec(t)!, l = LUCK.find(x => x[0].test(k));
+			if (k == 'post_number' && op == '==') return null; // 幸運7：剛好第 7 閘，機會太低
+			if (l) { luck = l[1]; continue; }
+			if (/^base_|^motivation/.test(k)) continue; // 能力值照目標練就會過
+			const n = now[k]; if (!n && !(k in now && k.startsWith('is_')) && k != 'corner_count') return null;
+			if (!(op == '==' ? n == +v : op == '!=' ? n != +v : op == '>=' ? n >= +v : op == '<=' ? n <= +v : op == '>' ? n > +v : n < +v)) return null;
+		}
+		return luck;
+	};
+	const by = new Map<string, Green>();
+	for (const id of ids.flatMap(x => [...cards[x].event, ...cards[x].hint]).map(String)) {
+		const s = raw[id]; if (!s || !/^10\d\d[12]$/.test(s.icon) || !['white', 'gold'].includes(s.cat)) continue;
+		const r = s.raw.flatMap((x: string[]) => x[1].split('@').map(check)).filter((x: string | null) => x != null) as string[];
+		if (r.length && !by.has(series(id))) by.set(series(id), { id, name: s.name.replace(/[○◎]$/, ''), luck: r.includes('') ? '' : r[0] });
+	}
+	return [...by.values()].sort((a, b) => +!!a.luck - +!!b.luck);
+}
+/** 「打好基礎」系列：序盤發動 3 個技能就加速，綠技開跑就各算一個 */
+export const BASE = '201601';
+export const gives = (c: Card, id: string) => [...c.event, ...c.hint].some(x => series(String(x)) == series(id));
+/** 搶前排要看的技能：打好基礎；逃馬的走位技；超過 2000m 時其他腳質用來解除開跑限速的喜愛賽馬娘 */
+export const LIKE = '201591', MOVE = ['201262', '200452'];
+export const startIds = (st: Style, distance: number) => [BASE, ...(st == 'nige' ? MOVE : distance > 2000 ? [LIKE] : [])];
+/** 綠技卡排序：身距加上「多算一個發動數」的價值，看運氣的打四折 */
+export const greenScore = (g: Green[], b: (id: string) => number) => g.reduce((a, x) => a + (b(x.id) + 0.1) * (x.luck ? 0.4 : 1), 0);

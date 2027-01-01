@@ -8,7 +8,7 @@ const read = f => fs.readFileSync(f, 'utf8'), write = (f, s) => { fs.mkdirSync(p
 const courses = JSON.parse(read('data/courses.json')), results = Object.fromEntries(Object.keys(courses).map(c => [c, read(`data/results/${c}.json`)]));
 
 await build({ stdin: { contents: `export { PREPARED } from './src/core'; export * from './src/skillinfo'; export * from './src/pack'; export { EVENTS } from './src/events'; export * from './src/deck'; export { default as cards } from './data/cards.json'; export { default as skills } from './data/skills.json';`, resolveDir: '.' }, bundle: true, format: 'esm', outfile: 'node_modules/.cache/info.mjs', logLevel: 'error' });
-const { PREPARED, infoOf, altsOf, skills, pack, unpack, KEYS, EVENTS, cards, pool, gaps, sources, gainOf, steady, budget, lowest, TYPE } = await import('../node_modules/.cache/info.mjs');
+const { PREPARED, infoOf, altsOf, skills, pack, unpack, KEYS, EVENTS, cards, pool, settleWar, settleStud, wants, gaps, sources, gainOf, steady, budget, lowest, TYPE, greens, greenScore, gives, startIds, BASE, LIKE, MOVE } = await import('../node_modules/.cache/info.mjs');
 const ids = Object.keys(PREPARED), packed = {};
 for (const [c, text] of Object.entries(results)) {
   const r = JSON.parse(text); packed[c] = pack(r, ids);
@@ -36,14 +36,23 @@ for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {
   if (war.length != 6 || q.stud && stud.length != 6) wrong.push(`${e.id} ${st} 卡組不是六張`);
   // 練某角色時不能帶她自己的支援卡，攻略要寫出來
   for (const [c,, why] of q.deck.filter(x => x[1] != '替換')) for (const h of e.plan.chars) if (h.style == st && h.name == cards[c]?.name && !/不能帶|本人/.test(h.why + why)) console.warn('同角色', e.id, st, h.name, '的支援卡在主推卡組裡，練她時不能帶，請在理由寫明');
+  for (const [c,,, w] of [...q.deck, ...q.stud ?? []]) if (w && !cards[c]?.pick?.flat(2).some(n => skills[n].name == w)) wrong.push(`${e.id} ${st} ${c} 指定的「${w}」不是二選一的技能`);
   if (wrong.length) continue;
-  const got = pool(war, cards, table, gain), pt = got.reduce((a, x) => a + x.pt, 0), G = gaps(got, table, gain), must = q.must.map(x => ids.find(i => table[i].name == x[0] && table[i].cat == 'white')).filter(i => i && !G.includes(i));
-  const from = i => sources(i, stud, cards, table), any = i => sources(i, Object.keys(cards).map(Number), cards, table).length, best = c => pool([c], cards, table, gain).sort((a, b) => b.b - a.b).slice(0, 4).map(x => `${table[x.id].name} ${x.b.toFixed(2)}`);
+  // 二選一的事件先決定選哪邊，後面都用選完的卡片資料；替換卡各自單獨決定
+  const W = wants(q.deck), war1 = settleWar(war, cards, table, gain, W), mine = war1.cards, solo = Object.fromEntries(all.map(c => [c, war.includes(c) ? war1 : settleWar([c], cards, table, gain, W)])), own = c => (solo[c]?.cards ?? cards)[c];
+  const got = pool(war, mine, table, gain), pt = got.reduce((a, x) => a + x.pt, 0), G = gaps(got, table, gain), must = q.must.map(x => ids.find(i => table[i].name == x[0] && table[i].cat == 'white')).filter(i => i && !G.includes(i));
+  const aim = [...G, ...must], WS = wants(q.stud), stud1 = settleStud(stud, cards, table, aim, gain, WS), studOf = c => stud.includes(c) ? stud1 : settleStud([c], cards, table, aim, gain, WS);
+  // 頁面只提醒有金技、而且選的那邊在這場用得到的二選一
+  const quote = a => `「${a.map(i => skills[i].name).join('」「')}」`, choose = (list, of, good) => Object.fromEntries(list.map(([c]) => [c, of(c).picks.filter(p => p.card == c && [...p.take, ...p.drop].some(i => skills[i].cat == 'gold') && p.take.some(good)).map(p => `選${quote(p.take)}，就拿不到${quote(p.drop)}`)]).filter(x => x[1].length));
+  const from = i => sources(i, stud, stud1.cards, table), any = i => sources(i, Object.keys(cards).map(Number), cards, table).length, best = c => pool([c], { [c]: own(c) }, table, gain).sort((a, b) => b.b - a.b).slice(0, 4).map(x => `${table[x.id].name} ${x.b.toFixed(2)}`);
+  const green = c => greens(c, c.length == 1 ? { [c[0]]: own(c[0]) } : mine, skills, e, st, courses[e.course]), show = c => green(c).map(x => [x.name, x.luck]), starts = c => startIds(st, courses[e.course].distance).filter(i => gives(own(c), i)).map(i => skills[i].name), who = (list, i) => list.filter(c => gives(own(c), i)).map(c => `${cards[c].name}（${TYPE[cards[c].type]}）`), day = e.est.replace(/\/(\d)(?!\d)/g, '/0$1').replaceAll('/', '-');
+  const rich = Object.keys(cards).map(Number).filter(c => cards[c].date < day).map(c => [c, green([c])]).filter(x => x[1].length >= 3 || x[1].filter(y => !y.luck).length >= 2).sort((a, b) => greenScore(b[1], i => row(i)?.b ?? 0) - greenScore(a[1], i => row(i)?.b ?? 0) || b[0] - a[0]).slice(0, 6);
   decks[e.id + st] = {
+    green: { cards: Object.fromEntries(all.map(c => [c, [show([c]), starts(c)]])), war: show(war), base: [row(BASE)?.b ?? 0, who(war, BASE)], like: [row(LIKE)?.b ?? 0, who(war, LIKE)], move: MOVE.map(i => [skills[i].name, who(war, i), who([...q.deck, ...q.stud ?? []].map(id).filter((c, k, a) => !war.includes(c) && a.indexOf(c) == k), i)]), rich: rich.map(([c]) => [cards[c].name, TYPE[cards[c].type], cards[c].rare == 2 ? 'SR' : 'SSR', show([c]), starts(c)]) },
     gold: got.filter(x => table[x.id].cat == 'gold').map(x => [table[x.id].name, Math.max(0, ...skills[x.id].alternatives.flatMap(a => a.effects.filter(f => f.type == 9 && f.target == 1).map(f => f.modifier / 100)))]),
-    pt: [got.length, pt, lowest(got, war, cards)], first: got.map(x => [x, steady(table, row, x.id) / x.pt]).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => table[x[0].id].name),
+    pt: [got.length, pt, lowest(got, war, mine)], first: got.map(x => [x, steady(table, row, x.id) / x.pt]).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => table[x[0].id].name),
     plan: [false, true].map(sharp => { const b = budget(got, G.filter(i => from(i).length), table, i => steady(table, row, i), sharp); return { ...b, take: b.take.length, factors: b.factors.map(i => table[i].name), drop: b.drop.map(i => table[i].name) }; }),
-    cards: Object.fromEntries(all.map(c => [c, [cards[c].name, TYPE[cards[c].type], cards[c].rare == 2 ? 'SR' : 'SSR', cards[c].date, cards[c].v, cards[c].est ?? 0]])), give: Object.fromEntries(all.map(c => [c, best(c)])),
+    cards: Object.fromEntries(all.map(c => [c, [cards[c].name, TYPE[cards[c].type], cards[c].rare == 2 ? 'SR' : 'SSR', cards[c].date, cards[c].v, cards[c].est ?? 0]])), give: Object.fromEntries(all.map(c => [c, best(c)])), choose: { deck: choose(q.deck, c => solo[c], i => gain(i) > 0 || Object.values(W).includes(skills[i].name)), stud: choose(q.stud ?? [], studOf, i => aim.some(g => g.slice(0, 5) == i.slice(0, 5))) },
     factors: [...G, ...must].filter(i => from(i).length).sort((a, b) => gain(b) - gain(a)).slice(0, 12).map(i => [i, from(i).sort((a, b) => b.gold - a.gold).map(x => [x.card, x.gold])]), none: G.filter(i => !any(i)).slice(0, 4).map(i => `${table[i].name}（${gain(i).toFixed(2)}）`)
   };
 }

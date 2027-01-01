@@ -73,55 +73,75 @@ export function guideView(root: HTMLElement) {
 	let skills: {[id: string]: Info} | null = null, rows: Map<string, Row> | null = null, rowsKey = '', failed = false;
 	const ev = () => EVENTS.find(e => e.id == S.id)!;
 
-	const line = (id: string, note: string) => {
+	const line = (id: string, note: string, top = false) => {
 		const s = skills![id], r = rows!.get(id) || { b: 0, lo: 0, hi: 0 };
-		const sub = [s.cat != 'inherit' && s.sp ? s.sp + ' PT' : '', note].filter(Boolean).join('・');
-		return `<tr><th scope="row"><b class="c-${s.cat}"></b><span>${esc(s.name)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></th><td class="n">${r.b.toFixed(2)}</td><td>${r.hi - r.lo < 0.02 ? '固定' : `${r.lo.toFixed(1)}～${r.hi.toFixed(1)}`}</td></tr>`;
+		const sub = [s.cat != 'inherit' && s.sp ? s.sp + ' PT' : '', s.eff == 'both' ? '加速＋提速' : '', note].filter(Boolean).join('・');
+		return `<tr><th scope="row"><b class="c-${s.cat}"></b><span>${esc(s.name)}${top ? '<em class="top">優先</em>' : ''}${sub ? `<small>${esc(sub)}</small>` : ''}</span></th><td class="n">${r.b.toFixed(2)}</td><td>${r.hi - r.lo < 0.02 ? '固定' : `${r.lo.toFixed(1)}～${r.hi.toFixed(1)}`}</td></tr>`;
 	};
-	const table = (title: string, body: string) => body && `<h4>${title}</h4><table><thead><tr><th scope="col">技能</th><th scope="col">平均</th><th scope="col">最差～最好</th></tr></thead><tbody>${body}</tbody></table>`;
+	const table = (title: string, body: string) => body && `<h4>${title}</h4><table><thead><tr><th scope="col">技能</th><th scope="col">平均</th><th scope="col">最差～最好</th></tr></thead>${body}</table>`;
+	// 依效果分段，加速在前；兩種都有的算加速
+	type Item = readonly [id: string, note: string, top?: boolean];
+	const GROUP: [string, string[]][] = [['加速', ['accel', 'both']], ['速度', ['speed']], ['其他（能力值、回復、起跑）', ['stat']]];
+	const split = (list: Item[]) => GROUP.map(([t, effs]) => [t, list.filter(([id]) => effs.includes(skills![id].eff)).map(x => line(...x)).join('')]);
+	const sections = (name: string, list: Item[]) => split(list).map(([t, body]) => table(name + t, body && `<tbody>${body}</tbody>`)).join('');
+	const grouped = (list: Item[]) => split(list).map(([t, body]) => body && `<tbody><tr class="grp"><th scope="rowgroup" colspan="3">${t}</th></tr>${body}</tbody>`).join('');
 	const avg = (id: string) => rows!.get(id)?.b ?? 0;
-	const picks = (list: Pick[], cats: string[], sort = false) => {
-		const x = list.map(([n, note]) => [find(skills!, n, cats), note || ''] as const);
-		if (sort) x.sort((a, b) => avg(b[0]) - avg(a[0]));
-		return x.map(([id, note]) => line(id, note)).join('');
+	const picks = (list: Pick[], cats: string[], top = false): Item[] => {
+		const x = list.map(([n, note]) => [find(skills!, n, cats), note || '', top] as const);
+		return top ? x : x.sort((a, b) => avg(b[0]) - avg(a[0]));
 	};
 
 	// 沒有人工攻略：依試算自動挑。同一系列的金技／白技只列一筆，白技寫在說明
 	function auto(e: Event) {
 		const ids = [...rows!.keys()].filter(id => avg(id) > 0.05 && fits(skills![id], e)).sort((a, b) => avg(b) - avg(a));
 		const group = (ok: (s: Info) => boolean, n: number) => {
-			const seen = new Set<string>(), out: string[] = [];
+			const seen = new Set<string>(), out: [string, string][] = [];
 			for (const id of ids) {
 				const s = skills![id], key = id.slice(0, 5);
 				if (!BASIC.includes(s.cat) || !ok(s) || seen.has(key)) continue;
 				seen.add(key);
 				const w = s.cat == 'gold' && ids.find(x => x != id && x.startsWith(key) && skills![x].cat == 'white');
-				out.push(line(id, [rankText(s, e), w ? `白技「${skills![w].name}」${avg(w).toFixed(2)} 身` : ''].filter(Boolean).join('・')));
+				out.push([id, [rankText(s, e), w ? `白技「${skills![w].name}」${avg(w).toFixed(2)} 身` : ''].filter(Boolean).join('・')]);
 				if (out.length == n) break;
 			}
-			return out.join('');
+			return out;
 		};
-		return table('加速技能', group(s => s.eff == 'accel' || s.eff == 'both', 8)) + table('提速技能', group(s => s.eff == 'speed', 8)) + table('綠色技能', group(s => s.eff == 'stat', 5))
-			+ table('繼承固有', ids.filter(id => skills![id].cat == 'inherit').slice(0, 10).map(id => line(id, rankText(skills![id], e))).join(''));
+		return sections('固有', ids.filter(id => skills![id].cat == 'inherit').slice(0, 10).map(id => [id, rankText(skills![id], e)] as const))
+			+ sections('一般', [...group(s => s.eff == 'speed', 8), ...group(s => s.eff == 'accel' || s.eff == 'both', 8), ...group(s => s.eff == 'stat', 5)]);
+	}
+
+	const greenText = (g: [string, string][]) => g.map(([n, luck]) => n + (luck ? `（${luck}）` : '')).join('、');
+	// 搶前排：綠技湊 3 個觸發「打好基礎」；逃馬加走位三件套；超過 2000m 時其他腳質靠「喜愛賽馬娘」解除開跑限速
+	function startHtml(d: any, c: any) {
+		const { war, base: [b, from], rich, like: [lb, likeFrom], move } = d.green, sure = war.filter((x: any) => !x[1]), luck = war.filter((x: any) => x[1]), nige = S.style == 'nige', front = nige || S.style == 'senkou', D = c.distance, gap = c.corners.length ? c.corners[0].start - D / 6 : 1;
+		const combo = nige ? `<p><b>走位三件套：迴避危險＋取位天賦＋青春點火．智慧</b>（原價共 430 PT）。「迴避危險」開跑後把馬移到外側，另外兩招讓她快速切回內側；左右移動的時候速度約 +0.5 m/s（力量越高越多），所以能搶到領頭。身距表算不出這個效果。</p>
+<ul>${move.map(([n, w, s]: any) => `<li><b>${n}：</b>${w.length ? w.join('、') + '，推薦卡組裡就有' : s.length ? '主推的六張沒有，從因子或' + s.join('、') + '補' : '推薦的卡都沒有，要靠因子'}</li>`).join('')}<li><b>青春點火．智慧：</b>台服現在沒有支援卡給，只能靠因子，借種馬時優先找。拿白技就好，金技切太快反而加速時間短</li><li><b>不要只帶「迴避危險」。</b>切不回來就會在第一個彎道跑外圈，至少要配另外兩招其中一招，兩招都有最穩</li><li>${gap > 0 ? `這場到第一個彎道有 ${Math.round(c.corners[0]?.start ?? D)}m，序盤結束前都還在直線，適合用` : '這場序盤還沒結束就進彎道，可能來不及切回內側，要小心用'}</li></ul>` : '';
+		const fond = nige ? '' : D > 2000 ? `<p><b>「喜愛賽馬娘」很重要。</b>逃馬以外開跑都會被限速，提速技能可以提早解除。這招開跑 5 秒後、附近有 3 匹馬就發動，這場 ${D}m 來得及。${likeFrom.length ? `從${likeFrom.join('、')}拿。` : '這副卡沒有，要靠因子。'}</p>`
+			: `<p><b>「喜愛賽馬娘」這場搶不到位置。</b>它的強項是提早解除開跑限速，但要 5 秒後才發動，2000m 以下限速那時已經結束。這場只當一般提速技，約 ${lb.toFixed(2)} 身（160 PT）；超過 2000m 的賽道才優先拿。</p>`;
+		return `<h3>開跑搶位</h3>${combo}<p><b>綠技湊 3 個，觸發「打好基礎」。</b>${front ? `${NAME[S.style][1]}開跑就要搶位置，值得優先湊。` : `${NAME[S.style][1]}不用搶開頭，有餘力再拿。`}「打好基礎」要序盤先發動 3 個技能才會加速，綠技開跑就各算一個。單獨帶約快 <b>${b.toFixed(2)} 身</b>（100 PT）${nige ? '，搶到領頭的好處還沒算在內' : '，因為開跑有限速，效果比逃馬小'}。</p>
+<p>這副卡會發動的綠技：${sure.length ? greenText(sure) : '沒有'}${luck.length ? `；看運氣的：${greenText(luck)}` : ''}。${sure.length < 3 ? `<b>還差 ${3 - sure.length} 個才穩</b>，用因子或下面的卡補。` : '提示都有拿到就湊得滿 3 個。'}${from.length ? `「打好基礎」從${from.join('、')}拿。` : '「打好基礎」這副卡沒有，要靠因子。'}</p>
+${rich.length ? `<p>這場綠技多的卡（戰馬、種馬都能用）：</p><ul>${rich.map(([n, t, r, g, has]: any) => `<li><b>${n}</b>（${t}・${r}）：${greenText(g)}${has.length ? `；也給「${has.join('」「')}」` : ''}</li>`).join('')}</ul>` : ''}${fond}
+<p class="sub">「打好基礎」${nige ? '和走位三件套' : ''}的 PT 沒有算進下面的表。</p>`;
 	}
 
 	// 支援卡清單：分級、理由、給的好技能、上線狀態
-	const cardList = (id: string, list: CardPick[], start: string) => `<ul class="chars">${list.map(([c, use, why]) => {
-		const d = decks[id], [name, type, rare, date, [like, lv, rate, pt], est] = d.cards[c];
-		return `<li><div class="ch"><b class="use u${['必備', '優先', '自由', '替換'].indexOf(use)}">${use}</b><strong>${name}</strong><span>${type}・${rare}</span></div><p>${why}</p>${like || lv || pt ? `<p class="sub">滿凸：得意率 ${like}、提示 Lv+${lv}、提示率 +${rate}%、技能 PT +${pt}</p>` : ''}<p class="sub">${[d.give[c].length ? d.give[c].join('、') : '', date > start ? `<b class="soon">台服${est ? '預估' : ''} ${date} 才上線</b>` : `台服${est ? '預估' : ''} ${date} 上線`].filter(Boolean).join('；')}</p></li>`;
+	const cardList = (id: string, list: CardPick[], start: string, kind: 'deck' | 'stud') => `<ul class="chars">${list.map(([c, use, why]) => {
+		const d = decks[id], [name, type, rare, date, [like, lv, rate, pt], est] = d.cards[c], [green, has] = d.green.cards[c];
+		return `<li><div class="ch"><b class="use u${['必備', '優先', '自由', '替換'].indexOf(use)}">${use}</b><strong>${name}</strong><span>${type}・${rare}</span>${green.length ? `<b class="green${green.length > 1 ? '' : ' one'}">綠技 ${green.length}</b>` : ''}</div><p>${why}</p>${(d.choose[kind][c] ?? []).map(t => `<p class="sub"><b>事件二選一：</b>${t}</p>`).join('')}${green.length || has.length ? `<p class="sub">${[green.length && '綠技：' + greenText(green), has.length && `給「${has.join('」「')}」`].filter(Boolean).join('；')}</p>` : ''}${like || lv || pt ? `<p class="sub">滿凸：得意率 ${like}、提示 Lv+${lv}、提示率 +${rate}%、技能 PT +${pt}</p>` : ''}<p class="sub">${[d.give[c].length ? d.give[c].join('、') : '', date > start ? `<b class="soon">台服${est ? '預估' : ''} ${date} 才上線</b>` : `台服${est ? '預估' : ''} ${date} 上線`].filter(Boolean).join('；')}</p></li>`;
 	}).join('')}</ul>`;
 	function support(e: Event) {
 		const q = e.plan!.styles[S.style], key = e.id + S.style, d = decks[key], start = e.est.replace(/\/(\d)(?!\d)/g, '/0$1').replace(/\//g, '-');
 		if (!q.deck) return q.cards ? `<h4>支援卡（SSR）</h4><p>${q.cards}</p>` : '';
 		const [n, raw, low] = d.pt, near = (x: number) => Math.round(x / 50) * 50, [plain, sharp] = d.plan, who = (from: [number, boolean][]) => '來源：' + from.map(([c, gold]) => d.cards[c][0] + (gold ? '（金技）' : '')).join('、');
-		return `<h3>戰馬支援卡</h3><p class="sub">「替換」是手上沒有時的備案，其餘六張是推薦組合。</p>${cardList(key, q.deck, start)}
-<h4>這副卡拿得到的金技</h4><p>${d.gold.map(([n, heal]) => heal ? `<b>${n}（回體力 ${heal}%）</b>` : n).join('、')}</p>
-<h4>技能全點完要多少 PT</h4><table class="info"><thead><tr><th scope="col">花在哪</th><th scope="col">沒有切者</th><th scope="col">有切者</th></tr></thead><tbody>
+		return `<h3>戰馬支援卡</h3><p class="sub">「替換」是手上沒有時的備案，其餘六張是推薦組合。「綠技」標的是這場會發動的數量，括號裡是要看運氣的條件。</p>${cardList(key, q.deck, start, 'deck')}
+<h4>這副卡拿得到的金技</h4><p class="sub">事件要二選一的，只算選的那邊。</p><p>${d.gold.map(([n, heal]) => heal ? `<b>${n}（回體力 ${heal}%）</b>` : n).join('、')}</p>
+${startHtml(d, courses[e.course])}
+<h3>技能全點完要多少 PT</h3><table class="info"><thead><tr><th scope="col">花在哪</th><th scope="col">沒有切者</th><th scope="col">有切者</th></tr></thead><tbody>
 <tr><th scope="row">卡片的 ${n} 個有用技能</th><td>${near(plain.cards)}</td><td>${near(sharp.cards)}</td></tr><tr><th scope="row">精髓＋4 個繼承固有</th><td>600</td><td>550</td></tr><tr><th scope="row"><b>合計</b></th><td><b>${near(plain.total)}</b></td><td><b>${near(sharp.total)}</b></td></tr><tr><th scope="row">以練到 7000 PT 來算</th>${[plain, sharp].map(x => `<td>${x.spare >= 110 ? `剩 ${near(x.spare)}，約再點 ${Math.floor(x.spare / 110)} 招因子` : x.spare > -100 ? '剛好用完' : `<b>少 ${near(-x.spare)}</b>`}</td>`).join('')}</tr></tbody></table>
-<p>先點：${d.first.join('、')}。</p>${plain.drop.length ? `<p>沒有切者時，想再塞因子（${plain.factors.slice(0, 5).join('、')}）就先放掉：${plain.drop.slice(-6).reverse().join('、')}。</p>` : ''}
+<p>先點：${d.first.join('、')}。</p>${q.tip ? `<p>${q.tip}</p>` : ''}${plain.drop.length ? `<p>沒有切者時，想再塞因子（${plain.factors.slice(0, 5).join('、')}）就先放掉：${plain.drop.slice(-6).reverse().join('、')}。</p>` : ''}
 <p class="sub">卡片技能以原價 ${raw} PT 的 75% 估（提示平均約 Lv3），切者以九折估，角色自帶技能要另外加。手上都是滿凸卡、每招都拿到提示時，卡片技能最低約 ${near(low)} PT。練得到多少 PT 因人而異，日服有玩家回報約 6000～6500，低於 7000 就照「先放掉」的順序少點。</p>
-<h3>種馬支援卡</h3><p>目標是把戰馬卡練不到的好技能做成白因子，再繼承給戰馬。</p>${table('適合做因子的技能', d.factors.map(([id, from]) => line(id, who(from))).join(''))}
-${d.none.length ? `<p class="sub">也有用，但沒有支援卡給：${d.none.join('、')}。借因子時順便看。</p>` : ''}${q.stud ? cardList(key, q.stud, start) : ''}
+<h3>種馬支援卡</h3><p>目標是把戰馬卡練不到的好技能做成白因子，再繼承給戰馬。</p>${table('適合做因子的技能', grouped(d.factors.map(([id, from]) => [id, who(from)] as const)))}
+${d.none.length ? `<p class="sub">也有用，但沒有支援卡給：${d.none.join('、')}。借因子時順便看。</p>` : ''}${q.stud ? cardList(key, q.stud, start, 'stud') : ''}
 <p class="sub">練種馬時只點要做成因子的技能。來源標「金技」的比較好：學金技時，底下的白技約四成會成因子；只學白技約兩成。繼承固有不會變因子，不用點。</p>`;
 	}
 
@@ -132,7 +152,7 @@ ${d.none.length ? `<p class="sub">也有用，但沒有支援卡給：${d.none.j
 		if (!p) return auto(e) + more;
 		const q = p.styles[S.style];
 		const chars = p.chars.filter(c => c.style == S.style).map(c => `<li><div class="ch"><b class="tier t${c.tier}">${c.tier}</b><strong>${c.name}</strong><span>${c.look}</span></div><p>${c.why}</p><p class="sub">${[c.own && `固有「${c.own}」${avg(find(skills!, c.own, ['unique'])).toFixed(2)} 身`, `台服 ${c.date}`].filter(Boolean).join('；')}</p>${(c.evo ?? []).map(n => `<p class="sub">進化「${n}」${avg(find(skills!, n, ['evo'])).toFixed(2)} 身${how[n] ? `<br>條件：${esc(how[n])}` : ''}</p>`).join('')}</li>`).join('');
-		return `<h3>${NAME[S.style].join('（')}）<em>${q.verdict}</em></h3><p>${q.why}</p>` + table('優先拿', picks(q.must, BASIC)) + table('行有餘力', picks(q.good.map(n => [n] as Pick), BASIC, true)) + table('繼承固有', picks(q.inherit, INHERIT, true)) + more
+		return `<h3>${NAME[S.style].join('（')}）<em>${q.verdict}</em></h3><p>${q.why}</p>` + sections('固有', picks(q.inherit, INHERIT)) + sections('一般', [...picks(q.must, BASIC, true), ...picks(q.good.map(n => [n] as Pick), BASIC)]) + more
 			+ (chars && `<h4>角色</h4><p class="sub">進化條件用「；」分開的都要達成，「或」只要其中一個。</p><ul class="chars">${chars}</ul>`) + `<h4>能力值目標</h4><p>${q.stats}</p>` + support(e);
 	}
 

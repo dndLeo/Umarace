@@ -25,7 +25,8 @@
 - `npm run precompute`：重算全部賽道，存到 `data/results/`。改了技能資料、五圍或引擎後要先跑這個再打包。只重算部分：`ONLY=10807,10606`（賽道）或 `CAT=inherit`（類別）
 - `node tools/check.mjs <賽道ID> [參考值.json]`：列出各跑法結果，可與參考站數字比對
 - `node tools/sweep.mjs <第幾份> <共幾份>`：全 138 條賽道健檢（開 6 份平行跑約 1.5 分鐘）
-- `node tools/deck.mjs loh13 senkou`：列出每張支援卡在這場給哪些有用的技能
+- `node tools/deck.mjs loh13 senkou`：列出每張支援卡在這場給哪些有用的技能（事件二選一只算一邊）
+- `node tools/green.mjs cm40 senkou`：列出這場會發動的綠技最多的支援卡
 - `python tools/gametora.py fetch`，再跑 `cards`、`evo`：更新支援卡（含滿凸數值）和進化條件
 - `python -X utf8 tools/build-data.py <uma-skill-tools> <uma-tools>`：遊戲更新後重產 `data/skills.json`、`courses.json`，要先 `fetch`。台服公告已改、GameTora 還沒跟上的寫在檔案裡的 `TW_*`，跟上後可刪。繼承固有取自 GameTora 技能的 `gene_version`；賽道以台服版（`history/pre_santa_anita`）為準，台服沒有的標 `jpOnly`
 

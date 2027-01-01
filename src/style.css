@@ -61,3 +61,6 @@ footer{margin-top:28px;font-size:13px}footer p+p{margin-top:6px}a{color:var(--on
 dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:8px 0}dt{color:var(--sub)}dd{margin:0}
 .use{min-width:36px;text-align:center;border-radius:4px;padding:0 5px;font-size:13px;background:var(--line)}.u0{background:var(--on);color:var(--on-ink)}.u1{background:var(--co)}.u3{background:none;box-shadow:inset 0 0 0 1px var(--line)}.soon{color:var(--on)}
 .guide table.info thead th,.guide table.info thead th:first-child,.guide table.info thead th:nth-child(2){width:auto}.guide table.info td,.guide table.info tbody th{padding:6px 4px;text-align:left;font-size:14px;line-height:1.4;vertical-align:top}.guide table.info thead th{text-align:left;padding-left:4px}
+.green{border-radius:4px;padding:0 6px;font-size:13px;background:#23804a;color:#fff}.green.one{background:none;color:var(--on);box-shadow:inset 0 0 0 1px var(--on)}
+.guide .grp th{padding:8px 4px 3px;font-size:13px;font-weight:700;color:var(--on)}
+.top{font-style:normal;font-size:12px;font-weight:600;margin-left:6px;padding:0 5px;border-radius:4px;background:var(--co)}
