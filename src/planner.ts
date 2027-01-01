@@ -1,0 +1,257 @@
+// 技能配置推薦分頁：選比賽、戰馬、六個繼承、六張卡 → 列出拿得到的技能（可改提示等級、取消、自己加）→ 輸入 PT → 算出期望身距最高的點法
+import { courses, info, load, lazy, Row, Info } from '@source';
+import { Event, Style, live, next } from './events';
+import { fits, passes, reachable, runners, seats } from './fits';
+import { base, scenarioOf, TYPE, Card } from './deck';
+import { titleOf } from './title';
+import { place } from './guide';
+import { solve, Job, Needs, Plan, Ware } from './solver';
+
+type Horse = { id: number, date: string, est?: number, own: string, gene: [string, string], apt: string, kit: number[], evo: { [pink: string]: number } };
+type Bag = { roster: { [key: string]: Horse }, cards: { [id: string]: Card }, /** 全部白技、金技（含算不出身距的） */ names: { [id: string]: Pick<Info, 'name' | 'cat' | 'sp'> }, pics: { [id: string]: string } };
+/** 清單的一列。白技的○和◎、金技各自有提示等級，所以分開列 */
+type Line = { key: string, ids: string[], kind: 'own' | 'gene' | 'card' | 'extra', from: string[], lv: number, sure: boolean };
+type State = { event: string, style: Style, horse: string, gene: string[], cards: string[], pick: { [k: string]: number }, off: string[], lv: { [key: string]: number }, must: string[], extra: string[], pt: string, sharp: boolean };
+
+const STYLES: [Style, string, string][] = [['nige', '逃', '領頭'], ['senkou', '先', '前列'], ['sasi', '差', '居中'], ['oikomi', '追', '後追']];
+const SLOT = ['父母 1', '祖父母', '祖父母', '父母 2', '祖父母', '祖父母'], KINDS = ['speed', 'stamina', 'power', 'guts', 'intelligence', 'friend', 'group'];
+const GROUP = { own: '自帶技能', gene: '繼承固有', card: '支援卡的技能', extra: '自己加的技能（因子、劇本）' };
+/** 提示 Lv0～5 的折扣；有切者再少一成 */
+const OFF = [0, 10, 20, 30, 35, 40];
+const KEY = 'bashin-plan', series = (id: string) => id.slice(0, 5), sum = (l: number[]) => l.reduce((a, x) => a + x, 0);
+const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), num = (n: number) => Math.round(n).toLocaleString('en-US');
+
+export function plannerView(root: HTMLElement) {
+	const S: State = { event: next().id, style: 'senkou', horse: '', gene: Array(6).fill(''), cards: Array(6).fill(''), pick: {}, off: [], lv: {}, must: [], extra: [], pt: '', sharp: false };
+	try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
+	const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+	let B: Bag, table: { [id: string]: Info }, rows = new Map<string, Row>(), rowsKey = '', lines: Line[] = [], run = 0, busy = false;
+	const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+	const ev = (): Event => live().find(e => e.id == S.event) ?? next();
+	const nameOf = (id: string) => table[id] ? titleOf(table[id]) : B.names[id].name, cat = (id: string) => (B.names[id] ?? table[id]).cat, gold = (id: string) => cat(id) == 'gold';
+	const who = (key: string) => key.split('|')[0], look = (key: string) => key.split('|')[1];
+	const day = (e: Event) => e.est.split('/').map((x, i) => i ? x.padStart(2, '0') : x).join('-');
+
+	root.innerHTML = '<p class="sub">載入中…</p>';
+	Promise.all([lazy('planner'), info()]).then(([bag, t]) => {
+		B = bag; table = t;
+		// 資料更新後，存下來的選擇可能已經不存在
+		if (!live().some(e => e.id == S.event)) S.event = next().id;
+		if (!B.roster[S.horse]) S.horse = '';
+		S.gene = S.gene.map(x => B.roster[x] ? x : ''); S.cards = S.cards.map(x => B.cards[x] ? x : ''); S.extra = S.extra.filter(x => B.names[x]);
+		frame(); return refresh();
+	}).catch(fail);
+	function fail(e: any) { console.error(e); root.innerHTML = '<p class="sub">資料讀取失敗，請重新整理頁面</p>'; }
+
+	// ---- 固定的骨架，之後只換各區的內容 ----
+	function frame() {
+		root.innerHTML = `<h1>技能配置推薦</h1>
+<section class="picks one"><label>比賽<select id="p-event">${(['cm', 'loh'] as const).map(k => `<optgroup label="${k == 'cm' ? '冠軍聯賽 CM' : '群英聯賽 LoH'}">${live().filter(e => e.kind == k).map(e => `<option value="${e.id}"${e.id == S.event ? ' selected' : ''}>${k == 'cm' ? 'CM' : 'LoH'} 第${e.no}屆　${place(courses[e.course])}</option>`).join('')}</optgroup>`).join('')}</select></label></section>
+<section id="p-team"></section><section id="p-list"></section>
+<section id="p-go"><h2>技能點數</h2><div class="go"><label>剩餘 PT<input id="p-pt" type="number" inputmode="numeric" min="1" max="30000" step="1" placeholder="例如 7000" value="${esc(S.pt)}"></label><label class="tick"><input id="p-sharp" type="checkbox"${S.sharp ? ' checked' : ''}>有「切者」</label><button type="button" id="p-ok" class="main">確認，推薦點法</button></div><p id="p-note" class="sub" role="status"></p></section>
+<section id="p-out" aria-live="polite"></section>
+<footer><p>推薦的是<b>期望身距</b>最高的點法：整套技能一起跑 40 次，每次照機率決定技能有沒有發動（智力發動率、常跑的名次、閘位、人氣、要先發動幾個技能），再把快幾身平均。被擋住、超越對手這類算不出機率的條件假設成立。</p><p>試算用速 1850／耐 1400／力 1700／根 1600／智 1300，適性全 A、絕好調，耐力視為足夠。回復技、降速技算不出自己快幾身，需要就按「必點」，會先扣掉它的 PT。自帶金技的進化條件當作都達成。</p></footer>
+<dialog id="p-box"></dialog>`;
+	}
+
+	// ---- 比賽、腳質的身距 ----
+	async function refresh() {
+		const e = ev(), key = e.course + S.style;
+		if (key != rowsKey) { const got = new Map<string, Row>(); await load(e.course, S.style, r => r.forEach(([i, x]) => got.set(i, x))); if (ev().course + S.style != key) return; rows = got; rowsKey = key; }
+		team(); draw(); stale();
+	}
+	/** 這招在這場算不算得出效果；回傳空字串＝算得出 */
+	function why(id: string): string {
+		const s = table[id], e = ev();
+		if (!s) return '算不出身距';
+		if (s.hurts && e.plan?.noDebuff) return '這場禁止降速技';
+		if (s.cat == 'debuff') return '降速技，算不出自己快幾身';
+		if (!fits(s, e)) return '季節、天候或場地不合';
+		if (!(rows.get(id)!?.b > 0)) return '這場用不到';
+		if (!reachable(s, e, S.style)) return '名次對不上';
+		return '';
+	}
+	const pinks = (id: string) => S.horse ? Object.entries(B.roster[S.horse].evo).filter(([, o]) => String(o) == id).map(x => x[0]).filter(i => !why(i)) : [];
+	const scen = () => scenarioOf(S.cards.filter(Boolean).map(Number), B.cards);
+	const useless = (l: Line) => { const all = l.ids.flatMap(i => [i, ...l.kind == 'own' ? pinks(i) : [], ...(scen()?.evo ?? []).filter(x => x[1] == i).map(x => x[0])]); return all.some(i => !why(i)) ? '' : why(l.ids[l.ids.length - 1]); };
+
+	// ---- 戰馬、繼承、支援卡 ----
+	const pic = (id: number | string, name: string) => B.pics[id] ? `<img src="${B.pics[id]}" alt="" width="64" height="64" loading="lazy">` : `<span class="nopic">${esc(name[0] ?? '＋')}</span>`;
+	const slot = (kind: string, i: number, head: string, id: number | string, name: string, more: string) => `<button type="button" class="slot${name ? '' : ' empty'}" data-open="${kind}" data-i="${i}">${head ? `<small>${head}</small>` : ''}${name ? pic(id, name) : '<span class="nopic">＋</span>'}<b>${esc(name || '選擇')}</b>${more ? `<small>${esc(more)}</small>` : ''}</button>`;
+	function team() {
+		const h = B.roster[S.horse], choices = S.cards.flatMap(c => (c && B.cards[c].pick || []).map((o, k) => ({ c, o, k })));
+		$('#p-team').innerHTML = `<h2>戰馬</h2><div class="mine">${slot('horse', 0, '', h?.id ?? 0, h ? who(S.horse) : '', h ? look(S.horse) : '')}<div class="styles" role="group" aria-label="跑法">${STYLES.map(([k, a, b]) => `<button type="button" data-run="${k}" aria-pressed="${k == S.style}">${a}<small>${b}</small></button>`).join('')}</div></div>
+<h2>繼承</h2><div class="slots g3">${S.gene.map((g, i) => slot('gene', i, SLOT[i], B.roster[g]?.id ?? 0, g && who(g), g && look(g))).join('')}</div>
+<h2>支援卡</h2><div class="slots g6">${S.cards.map((c, i) => slot('card', i, '', c, c && B.cards[c].name, c && `${B.cards[c].rare == 2 ? 'SR' : 'SSR'}・${TYPE[B.cards[c].type]}`)).join('')}</div>
+${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${choices.map(({ c, o, k }) => `<label>${esc(B.cards[c].name)}（${TYPE[B.cards[c].type]}）<select data-pick="${c}:${k}">${o.map((x, j) => `<option value="${j}"${j == chosen(c, k) ? ' selected' : ''}>${esc(x.map(i => nameOf(String(i))).join('、') || '不拿技能')}</option>`).join('')}</select></label>`).join('')}</div>` : ''}`;
+	}
+	/** 二選一沒指定時，先選這場身距總和高的那邊 */
+	function chosen(c: string, k: number) {
+		const o = B.cards[c].pick![k], at = S.pick[`${c}:${k}`]; if (at != null && o[at]) return at;
+		const v = o.map(x => sum(x.map(i => why(String(i)) ? 0 : rows.get(String(i))!.b))); return v.indexOf(Math.max(...v));
+	}
+
+	// ---- 技能清單 ----
+	function collect(): Line[] {
+		const by = new Map<string, Line>(), h = B.roster[S.horse];
+		const add = (id: string, kind: Line['kind'], from: string, lv: number, sure: boolean) => {
+			const g = gold(id), low = base(id, B.names as any), key = g ? id : low, old = by.get(key);
+			if (/×$/.test(B.names[id].name)) return;
+			// 有○的提示就能一路買到◎
+			const twin = low.slice(0, 5) + '1', ids = g ? [id] : /○$/.test(B.names[low].name) && /◎$/.test(B.names[twin]?.name ?? '') ? [low, twin] : [low];
+			if (old) { if (from && !old.from.includes(from)) old.from.push(from); old.lv = Math.max(old.lv, lv); old.sure ||= sure; } else by.set(key, { key, ids, kind, from: from ? [from] : [], lv, sure });
+		};
+		h?.kit.forEach(i => add(String(i), 'own', '', 0, true));
+		S.gene.forEach((g, i) => { if (!g) return; const id = B.roster[g].gene[i % 3 ? 1 : 0]; if (!id) return; const old = by.get(id); if (old) old.from.push(SLOT[i]); else by.set(id, { key: id, ids: [id], kind: 'gene', from: [SLOT[i]], lv: 3, sure: false }); });
+		// 提示等級先照順利的情況填：事件給的級數，加上滿凸卡提示一次（1＋卡片加成）
+		const level = (id: string) => { const same = (n: number) => gold(id) ? String(n) == id : series(String(n)) == series(id) && !gold(String(n)); return Math.min(5, sum(cards.map(c => Math.max(0, ...given(c).filter(same).map(n => B.cards[c].lv?.[n] ?? 1)))) + Math.max(0, ...cards.filter(c => B.cards[c].hint.some(same)).map(c => 1 + B.cards[c].v[1]))); };
+		const cards = S.cards.filter(Boolean), given = (c: string) => { const o = B.cards[c].pick ?? []; return B.cards[c].event.filter(n => o.every((x, k) => x[chosen(c, k)].includes(n) || !x.some(y => y.includes(n)))); };
+		for (const c of cards) for (const [l, sure] of [[given(c), true], [B.cards[c].hint, false]] as const) for (const n of l) add(String(n), 'card', `${B.cards[c].name}${sure ? '事件' : ''}`, level(String(n)), sure);
+		S.extra.forEach(i => add(i, 'extra', '因子', 3, false));
+		return [...by.values()];
+	}
+	const lvOf = (l: Line) => S.lv[l.key] ?? l.lv, cost = (id: string, lv: number) => Math.round((B.names[id] ?? table[id]).sp! * (100 - OFF[lv]) / 100 * (S.sharp ? 0.9 : 1));
+	const label = (l: Line) => nameOf(l.ids[0]) + (l.ids[1] ? '／◎' : '');
+	const prices = (l: Line) => l.ids.map(i => cost(i, lvOf(l))).join('＋') + ' PT';
+	function draw() {
+		lines = collect(); const keys = new Set(lines.map(l => l.key));
+		// 換掉卡片後，不在清單裡的設定一起清掉，之後再出現時從預設開始
+		S.off = S.off.filter(k => keys.has(k)); S.must = S.must.filter(k => keys.has(k)); for (const k in S.lv) if (!keys.has(k)) delete S.lv[k]; save();
+		const order = (a: Line, b: Line) => +!!useless(a) - +!!useless(b) || +b.sure - +a.sure || +gold(b.ids[0]) - +gold(a.ids[0]);
+		const item = (l: Line) => { const off = S.off.includes(l.key), must = S.must.includes(l.key), bad = useless(l), n = esc(label(l)); return `<li class="${off ? 'off' : ''}" data-row="${l.key}"><label><input type="checkbox" data-on="${l.key}"${off ? '' : ' checked'} aria-label="${n}，有拿到"><span><b class="c-${cat(l.ids[0])}"></b>${n}<small>${esc([l.from.join('、'), bad].filter(Boolean).join('・'))}</small></span></label><em>${prices(l)}</em><select data-lv="${l.key}" aria-label="${n}的提示等級"${off ? ' disabled' : ''}>${OFF.map((p, i) => `<option value="${i}"${i == lvOf(l) ? ' selected' : ''}>Lv${i}</option>`).join('')}</select><button type="button" data-must="${l.key}" aria-pressed="${must && !off}"${off ? ' disabled' : ''}>必點</button></li>`; };
+		const part = (k: Line['kind']) => { const l = lines.filter(x => x.kind == k).sort(order), on = l.some(x => !S.off.includes(x.key)); return l.length ? `<div class="cap"><h3>${GROUP[k]}</h3>${k == 'card' ? `<button type="button" data-all="${on ? 0 : 1}">${on ? '全部取消' : '全部勾選'}</button>` : ''}</div><ul class="pl">${l.map(item).join('')}</ul>` : ''; };
+		const any = S.horse || S.gene.some(Boolean) || S.cards.some(Boolean) || S.extra.length;
+		$('#p-list').innerHTML = `<h2>技能清單</h2>${any ? '<p class="sub">沒跳靈感、沒拿到的技能，取消勾選就不會算進去。等級改成遊戲裡顯示的提示等級。</p>' : '<p class="sub">選好上面的戰馬、繼承、支援卡，拿得到的技能會列在這裡。</p>'}${(['own', 'gene', 'card', 'extra'] as const).map(part).join('')}<button type="button" class="wide" data-open="skill">＋ 新增技能（白因子、劇本）</button>`;
+		note();
+	}
+	function note(text = '') {
+		const pt = +S.pt, lack = [S.gene.filter(x => !x).length && `${S.gene.filter(x => !x).length} 個繼承`, S.cards.filter(x => !x).length && `${S.cards.filter(x => !x).length} 張支援卡`].filter(Boolean).join('、');
+		$<HTMLButtonElement>('#p-ok').disabled = busy || !S.horse || !(pt > 0);
+		$('#p-note').textContent = text || (!S.horse ? '先選戰馬' : !(pt > 0) ? '輸入目前剩餘的技能點數' : lack ? `還沒選 ${lack}，也可以先算` : '');
+	}
+	/** 條件改了，舊的結果就不算數 */
+	function stale() { run++; if (busy) { halt(); busy = false; note(); } const o = $('#p-out'); if (o.innerHTML) o.innerHTML = '<p class="sub">條件改過了，再按一次確認重新計算。</p>'; }
+
+	// ---- 試算 ----
+	type Crew = { ask: (i: number, msg: any) => Promise<any>, n: number, stop: () => void };
+	let crew: Crew | null = null;
+	const halt = () => { crew?.stop(); crew = null; };
+	async function hire(): Promise<Crew> {
+		if (crew) return crew;
+		const url = URL.createObjectURL(new Blob([await lazy('odds')], { type: 'text/javascript' })), n = Math.min(6, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)), wait = new Map<number, [(x: any) => void, (e: any) => void]>(); let id = 0;
+		const all = Array.from({ length: n }, () => { const w = new Worker(url); w.onmessage = e => { const x = wait.get(e.data.id); wait.delete(e.data.id); if (e.data.error) x?.[1](new Error(e.data.error)); else x?.[0](e.data.out); }; w.onerror = e => { wait.forEach(x => x[1](new Error(e.message))); wait.clear(); }; return w; });
+		return crew = { n, stop: () => { all.forEach(w => w.terminate()); URL.revokeObjectURL(url); }, ask: (i, msg) => new Promise((ok, no) => { wait.set(++id, [ok, no]); all[i].postMessage({ ...msg, id }); }) };
+	}
+	/** 清單換成試算要的格式：同系列的白技和金技合成一招，照順序買 */
+	function pack() {
+		const e = ev(), h = B.roster[S.horse], on = lines.filter(l => !S.off.includes(l.key)), must = (l?: Line) => !!l && S.must.includes(l.key), list: (Ware & { line: Line })[] = [], idle: Line[] = [], used = new Set<Line>();
+		for (const l of on) {
+			if (used.has(l)) continue;
+			const g = l.kind == 'gene' ? null : on.find(x => x.kind != 'gene' && series(x.key) == series(l.key) && gold(x.ids[0])), low = g && base(g.key, B.names as any), w = g ? on.find(x => x.key == low) : l;
+			[l, g, w].forEach(x => x && used.add(x));
+			// 金技要先點白技；白技沒有提示就照原價
+			const t = g ? [...low != g.key ? [{ id: low!, cost: cost(low!, w ? lvOf(w) : 0) }] : [], { id: g.key, cost: cost(g.key, lvOf(g)) }] : l.ids.map(id => ({ id, cost: cost(id, lvOf(l)) }));
+			const floor = must(g ?? undefined) ? t.length : must(w) ? 1 : 0, show = g ?? l;
+			if (!floor && useless(show) && (!w || useless(w))) idle.push(show); else list.push({ t, floor, line: show });
+		}
+		const sc = scen(), evos = [...new Set(Object.values(h.evo))].map(o => [String(o), pinks(String(o)).sort((a, b) => rows.get(b)!.b - rows.get(a)!.b)] as [string, string[]]).filter(x => x[1].length), sevo = (sc?.evo ?? []).filter(x => !why(x[0])).map(x => [x[0], x[1]] as [string, string]);
+		const own = why(h.own) ? [] : [h.own], ids = [...new Set([...own, ...list.flatMap(w => w.t.map(t => t.id)), ...evos.flatMap(x => x[1]), ...sevo.map(x => x[0])])].filter(i => !why(i)), [a, b] = seats(e, S.style), seat = Array.from({ length: b - a + 1 }, (_, i) => a + i);
+		const rank = Object.fromEntries(ids.map(i => [i, seat.filter(p => passes(table[i], e, p))] as const).filter(x => x[1].length < seat.length));
+		const job: Job = { course: e.course, style: S.style, runners: runners(e), own, seat, rank, list: list.map(({ t, floor }) => ({ t, floor })), live: ids, evos, sevo, smax: sc?.max ?? 0, budget: +S.pt };
+		return { job, list, idle };
+	}
+	async function go() {
+		const me = ++run, { job, list, idle } = pack(), need = sum(job.list.map(w => sum(w.t.slice(0, w.floor).map(x => x.cost)))), out = $('#p-out');
+		if (need > job.budget) { out.innerHTML = `<p class="lead">「必點」的技能加起來要 ${num(need)} PT，超過你的 ${num(job.budget)} PT。先取消幾個必點再算。</p>`; return; }
+		busy = true; note('計算中…'); out.innerHTML = '<div class="bar"><div id="p-bar"></div></div>'; out.scrollIntoView({ block: 'nearest' });
+		try {
+			const c = await hire(); if (me != run) return;
+			const { list: _, live: ids, evos: _e, sevo: _s, budget: _b, smax: _m, ...setup } = job, needs: Needs = (await Promise.all(Array.from({ length: c.n }, (_, i) => c.ask(i, { job: setup, ids }))))[0];
+			// 一批組合平均分給每個 Worker；誰先做完誰接下一份
+			const score = async (sets: string[][], step: number) => { const size = Math.max(1, Math.ceil(sets.length / c.n / 3)), res: number[] = Array(sets.length); let at = 0; await Promise.all(Array.from({ length: c.n }, async (_, i) => { while (at < sets.length) { const p = at; at += size; (await c.ask(i, { sets: sets.slice(p, p + size), step })).forEach((v: number, k: number) => res[p + k] = v); } })); return res; };
+			const plan = await solve(job, score, needs, c.n * 2, d => { const b = me == run && root.querySelector<HTMLElement>('#p-bar'); if (b) b.style.width = d * 100 + '%'; });
+			if (me != run) return;
+			busy = false; note(); show(plan, list, idle); out.scrollIntoView({ block: 'start', behavior: 'smooth' });
+		} catch (x) { if (me != run) return; console.error(x); halt(); busy = false; note(); out.innerHTML = '<p class="lead">這次沒有算完，請再按一次確認。</p>'; }
+	}
+	function show(p: Plan, list: (Ware & { line: Line })[], idle: Line[]) {
+		const up = (v: number) => `${v < 0.005 ? '±0' : '+' + v.toFixed(2)} 身`, fast = (i: string) => ['accel', 'both'].includes(table[p.turn[i] ?? i]?.eff), part: { [k: string]: string[] } = { must: [], fast: [], slow: [] }, lv = list.map(() => 0);
+		for (const [i, n, , v] of p.steps) {
+			const w = list[i], top = w.t[n - 1].id, to = part[lv[i] < w.floor ? 'must' : fast(top) ? 'fast' : 'slow'], src = w.line.kind == 'own' ? '自帶' : w.line.kind == 'gene' ? '繼承' : w.line.kind == 'extra' ? '因子' : '';
+			// 白技、金技分開列，身距寫在最後點的那一招
+			w.t.slice(lv[i], n).forEach((t, k, all) => to.push(`<li>${esc(nameOf(t.id))}${p.turn[t.id] ? `<small>（進化成 ${esc(nameOf(p.turn[t.id]))}）</small>` : ''}${src ? `<small>（${src}）</small>` : ''}<span class="ac">${num(t.cost)} PT${k == all.length - 1 ? `・${table[t.id] && !why(p.turn[t.id] ?? t.id) ? up(v) : '不計身距'}` : ''}</span></li>`));
+			lv[i] = n;
+		}
+		const block = (name: string, l: string[]) => l.length ? `<h3>${name}</h3><ul class="sk">${l.join('')}</ul>` : '', left = +S.pt - p.spent;
+		const rest = [...p.rest].sort((a, b) => b[1] - a[1]).map(([i, v, c]) => `<li>${esc(nameOf(list[i].t[list[i].t.length - 1].id))}<span class="ac">${num(c)} PT・${up(v)}</span></li>`), skip = idle.map(l => `<li>${esc(label(l))}<small>（${esc(useless(l))}）</small></li>`);
+		$('#p-out').innerHTML = `<h2>推薦點法</h2><p class="lead">期望快 <b>${p.total.toFixed(2)} 身</b>，花 ${num(p.spent)} PT，剩 ${num(left)} PT</p>${block('必點', part.must)}${block('加速度技能', part.fast)}${block('速度技能', part.slow)}${p.steps.length ? '' : '<p class="sub">這些 PT 不夠點任何有用的技能。</p>'}
+${rest.length || skip.length ? `<details class="more"><summary>沒點的技能（${rest.length + skip.length}）</summary>${rest.length ? `<p class="sub">數字是照上面點完後，再加這一招會多幾身。</p><ul class="sk">${rest.join('')}</ul>` : ''}${skip.length ? `<h3>這場不算身距的</h3><ul class="sk">${skip.join('')}</ul>` : ''}</details>` : ''}`;
+	}
+
+	// ---- 選角色、選卡、加技能的視窗 ----
+	let box: { kind: string, i: number, q: string, f: string } = { kind: '', i: 0, q: '', f: '' };
+	function open(kind: string, i: number) {
+		box = { kind, i, q: '', f: kind == 'skill' ? 'white' : '' }; const d = $<HTMLDialogElement>('#p-box'), full = kind == 'horse' ? S.horse : kind == 'gene' ? S.gene[i] : kind == 'card' ? S.cards[i] : '';
+		d.innerHTML = `<div class="bh"><b>${kind == 'horse' ? '選戰馬' : kind == 'gene' ? `選繼承：${SLOT[i]}` : kind == 'card' ? `選支援卡 ${i + 1}` : '新增技能'}</b>${full ? '<button type="button" data-clear>清空這格</button>' : ''}<button type="button" data-close>${kind == 'skill' ? '完成' : '關閉'}</button></div><input id="p-q" type="search" placeholder="搜尋${kind == 'skill' ? '技能' : '名稱'}" aria-label="搜尋${kind == 'skill' ? '技能' : '名稱'}"><div class="chips" id="p-f"></div><div id="p-grid"></div>`;
+		d.showModal(); grid();
+	}
+	function grid() {
+		const { kind, i, f } = box, q = box.q.trim().toLowerCase(), chips: [string, string][] = kind == 'card' ? [['', '全部'], ...KINDS.map(k => [k, TYPE[k]] as [string, string]), ['3', 'SSR'], ['2', 'SR']] : kind == 'skill' ? [['white', '白技'], ['gold', '金技']] : [];
+		$('#p-f').innerHTML = chips.map(([k, n]) => `<button type="button" data-f="${k}" aria-pressed="${k == f}">${n}</button>`).join('');
+		const until = day(ev()), cell = (id: string, img: number | string, name: string, more: string, no: string) => `<button type="button" class="slot" data-take="${esc(id)}"${no ? ' disabled' : ''}>${pic(img, name)}<b>${esc(name)}</b><small>${esc(no || more)}</small></button>`;
+		let html = '';
+		if (kind == 'horse' || kind == 'gene') {
+			// 父母不能是戰馬本人、兩個父母不能同名；同一邊的祖父母不能和父母或彼此同名
+			const side = i < 3 ? [0, 1, 2] : [3, 4, 5], foe = new Set(kind == 'horse' ? [] : [S.horse, ...side.filter(x => x != i).map(x => S.gene[x]), ...i % 3 ? [] : [S.gene[3 - i]]].filter(Boolean).map(who));
+			html = Object.entries(B.roster).filter(([k, h]) => h.date < until && k.toLowerCase().includes(q)).sort((a, b) => b[1].date.localeCompare(a[1].date)).map(([k, h]) => cell(k, h.id, who(k), look(k), foe.has(who(k)) ? '不能重複' : '')).join('');
+		} else if (kind == 'card') {
+			const mine = new Set(S.cards.filter((c, j) => c && j != i).map(c => B.cards[c].name));
+			html = Object.entries(B.cards).filter(([, c]) => c.date < until && (!f || c.type == f || String(c.rare) == f) && c.name.toLowerCase().includes(q)).sort((a, b) => b[1].rare - a[1].rare || b[1].date.localeCompare(a[1].date)).map(([k, c]) => cell(k, k, c.name, `${c.rare == 2 ? 'SR' : 'SSR'}・${TYPE[c.type]}`, c.name == who(S.horse) ? '戰馬本人' : mine.has(c.name) ? '不能重複' : '')).join('');
+		} else {
+			const have = new Map(lines.map(l => [l.key, l])), worth = (x: string) => why(x) ? -1 : rows.get(x)!.b;
+			const l = Object.keys(B.names).filter(x => cat(x) == f && !/×$/.test(B.names[x].name) && (f == 'gold' || base(x, B.names as any) == x) && B.names[x].sp && B.names[x].name.toLowerCase().includes(q)).sort((a, b) => worth(b) - worth(a));
+			html = l.map(x => { const o = have.get(x), mine = S.extra.includes(x), no = o && o.kind != 'extra' ? '已在清單' : why(x); return `<button type="button" class="sl" data-skill="${x}" aria-pressed="${mine}"${o && o.kind != 'extra' ? ' disabled' : ''}><b class="c-${f}"></b><span>${esc(B.names[x].name)}${no ? `<small>${no}</small>` : ''}</span><i>${mine ? '✓ 已加' : '＋'}</i></button>`; }).join('');
+		}
+		$('#p-grid').className = kind == 'skill' ? 'sls' : 'slots fill'; $('#p-grid').innerHTML = html || '<p class="sub">找不到，換個字試試</p>';
+	}
+	function take(v: string) {
+		const { kind, i } = box;
+		if (kind == 'horse') {
+			S.horse = v;
+			if (v) {
+				// 本人不能當自己的父母祖父母，也不能帶本人的卡；跑法先選攻略寫的，沒有就選適性最好的
+				S.gene = S.gene.map(g => g && who(g) == who(v) ? '' : g); S.cards = S.cards.map(c => c && B.cards[c].name == who(v) ? '' : c);
+				const apt = B.roster[v].apt.slice(6), tip = ev().plan?.chars.find(c => `${c.name}|${c.look}` == v)?.style, best = [...apt].map((a, k) => [a == 'S' ? '@' : a, k] as const).sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1])[0][1]; S.style = tip ?? STYLES[best][0];
+			}
+		} else if (kind == 'gene') S.gene[i] = v; else S.cards[i] = v;
+		$<HTMLDialogElement>('#p-box').close(); refresh().catch(fail);
+	}
+
+	root.addEventListener('click', e => {
+		const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button'); if ((e.target as HTMLElement).id == 'p-box') $<HTMLDialogElement>('#p-box').close(); if (!b) return; const d = b.dataset;
+		if (d.open) open(d.open, +(d.i ?? 0));
+		else if (d.close != null) $<HTMLDialogElement>('#p-box').close();
+		else if (d.clear != null) take('');
+		else if (d.take) take(d.take);
+		else if (d.f != null) { box.f = d.f; grid(); }
+		else if (d.run) { S.style = d.run as Style; refresh().catch(fail); }
+		else if (d.skill) { S.extra = S.extra.includes(d.skill) ? S.extra.filter(x => x != d.skill) : [...S.extra, d.skill]; const top = $('#p-box').scrollTop; draw(); stale(); grid(); $('#p-box').scrollTop = top; root.querySelector<HTMLElement>(`[data-skill="${d.skill}"]`)?.focus({ preventScroll: true }); }
+		else if (d.must) { S.must = S.must.includes(d.must) ? S.must.filter(x => x != d.must) : [...S.must, d.must]; redraw(`[data-must="${d.must}"]`); }
+		else if (d.all) { const k = lines.filter(l => l.kind == 'card').map(l => l.key); S.off = S.off.filter(x => !k.includes(x)); if (d.all == '0') S.off.push(...k); redraw('[data-all]'); }
+		else if (b.id == 'p-ok') go();
+	});
+	/** 重畫清單後把焦點放回剛才按的地方 */
+	function redraw(at: string) { draw(); stale(); root.querySelector<HTMLElement>(at)?.focus({ preventScroll: true }); }
+	root.addEventListener('change', e => {
+		const t = e.target as HTMLInputElement & HTMLSelectElement, d = t.dataset;
+		if (t.id == 'p-event') { S.event = t.value; refresh().catch(fail); }
+		else if (d.pick) { S.pick[d.pick] = +t.value; redraw(`[data-pick="${d.pick}"]`); }
+		else if (d.on) { const k = d.on; if (t.checked) S.off = S.off.filter(x => x != k); else if (lines.find(l => l.key == k)?.kind == 'extra') S.extra = S.extra.filter(x => base(x, B.names as any) != k && x != k); else S.off.push(k); redraw(`[data-on="${k}"]`); }
+		else if (d.lv) { S.lv[d.lv] = +t.value; redraw(`[data-lv="${d.lv}"]`); }
+		else if (t.id == 'p-sharp') { S.sharp = t.checked; redraw('#p-sharp'); }
+	});
+	root.addEventListener('input', e => {
+		const t = e.target as HTMLInputElement;
+		if (t.id == 'p-pt') { S.pt = t.value; save(); stale(); note(); } else if (t.id == 'p-q') { box.q = t.value; grid(); }
+	});
+}

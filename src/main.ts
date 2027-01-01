@@ -2,6 +2,7 @@ import { titleOf } from './title';
 import { courses, info, alts, load, near, Row, Info, Alt } from '@source';
 import { VENUE, condText, effText } from './text';
 import { guideView, trackHtml, place } from './guide';
+import { plannerView } from './planner';
 import { EVENTS, next } from './events';
 import { WIS, atWis } from './wis';
 
@@ -18,14 +19,15 @@ function app() {
 	const S: any = { venue: 10006, course: 10606, view: 'guide', event: next().id, style: 'senkou', wis: WIS, by: 'b', cats: ['white', 'gold'], q: '', eff: '', per: 0, norival: false, limit: 60, open: '' };
 	try { Object.assign(S, JSON.parse(localStorage.getItem('bashin') || '{}'), { view: 'guide', q: '', open: '', limit: 60 }); } catch {}
 	// 進站一律先到賽事攻略，不記上次停在哪個分頁；網址有指定才照網址
-	// 網址：#10807-sasi 開賽道，#cm40 開賽事攻略
+	// 網址：#10807-sasi 開賽道，#cm40 開賽事攻略，#plan 開技能配置推薦
 	function fromHash() {
 		const [hc, hs] = location.hash.slice(1).split('-'), at = courses[hc];
 		if (at) Object.assign(S, { course: +hc, venue: at.raceTrackId, view: 'tool' });
 		if (at && KEYS.includes(hs)) S.style = hs;
 		const e = EVENTS.find(x => x.id == hc);
 		if (e) Object.assign(S, { view: 'guide', event: e.id });
-		return !!(at || e);
+		if (hc == 'plan') S.view = 'plan';
+		return !!(at || e || hc == 'plan');
 	}
 	fromHash();
 	if (!KEYS.includes(S.style)) S.style = 'senkou';
@@ -133,8 +135,8 @@ function app() {
 	document.addEventListener('click', e => {
 		const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return;
 		const d = b.dataset;
-		if (d.view) { S.view = d.view; view(); if (d.view == 'tool') try { history.replaceState(null, '', location.pathname + location.search); } catch {} }
-		else if (b.closest('#guide')) return;
+		if (d.view) { S.view = d.view; view(); if (d.view != 'guide') try { history.replaceState(null, '', location.pathname + location.search); } catch {} }
+		else if (b.closest('#guide, #plan')) return;
 		else if (d.style) { S.style = d.style; S.open = ''; S.limit = 60; filters(); compute(); table(); }
 		else if (d.by) { S.by = d.by; table(); }
 		else if (d.open) { S.open = S.open == d.open ? '' : d.open; table(); }
@@ -152,10 +154,11 @@ function app() {
 	};
 	$<HTMLInputElement>('#q').oninput = e => { S.q = (e.target as HTMLInputElement).value; table(); };
 	info().then(x => { skills = x; IDS = Object.keys(x); table(); }).catch(fail);
-	let guide: ((id?: string) => void) | null = null;
+	let guide: ((id?: string) => void) | null = null, planned = false;
 	function view(id?: string) {
 		const g = S.view == 'guide';
-		$('#guide').hidden = !g; $('#tool').hidden = g;
+		$('#guide').hidden = !g; $('#tool').hidden = S.view != 'tool'; $('#plan').hidden = S.view != 'plan';
+		if (S.view == 'plan' && !planned) { planned = true; plannerView($('#plan')); }
 		document.querySelectorAll<HTMLElement>('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view == S.view)));
 		if (g) { const first = !guide; guide ||= guideView($('#guide')); guide(id || (first ? S.event : undefined)); }
 	}

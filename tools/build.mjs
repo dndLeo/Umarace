@@ -23,6 +23,14 @@ const evo = JSON.parse(read('data/evo.json'));
 // 固有是哪匹馬自帶的（tools/gametora.py chars 產生）
 const owners = JSON.parse(fs.readFileSync('data/owners.json', 'utf8')), info0 = infoOf(skills, PREPARED); for (const i in info0) if (owners[i]) info0[i].who = owners[i];
 const files = { skills: JSON.stringify(info0), details: JSON.stringify(Object.fromEntries(Object.keys(PREPARED).map(id => [id, altsOf(skills[id]).map((a, i) => i || !evo[id] ? a : { ...a, evo: evo[id] })]))), ...Object.fromEntries(Object.entries(packed).map(([k, v]) => [k, JSON.stringify(v)])) };
+// 技能配置推薦頁：角色、支援卡、沒有身距的技能名稱；試算程式包成一段文字，頁面用 Worker 開
+const odds = await build({ entryPoints: ['src/odds.ts'], bundle: true, minify: true, format: 'iife', target: 'es2021', charset: 'utf8', write: false, logLevel: 'error' }).then(r => r.outputFiles[0].text); files.odds = JSON.stringify(odds);
+const roster = JSON.parse(read('data/roster.json')), thumbs = new Set(fs.readdirSync('data/thumbs').map(f => f.replace('.webp', '')));
+{ const lack = Object.keys(chars).filter(k => !roster[k]); if (lack.length) console.warn('技能配置推薦缺角色，請跑 tools/roster.py 和 tools/thumbs.py', lack.join('、')); }
+const planner = pic => JSON.stringify({
+  roster: Object.fromEntries(Object.entries(roster).filter(([k]) => chars[k]).map(([k, v]) => [k, { ...v, kit: chars[k].own, evo: chars[k].evo }])), cards,
+  names: Object.fromEntries(Object.entries(skills).filter(([, s]) => ['white', 'gold'].includes(s.cat)).map(([i, s]) => [i, { name: s.name, cat: s.cat, sp: s.sp }])), pics: Object.fromEntries([...thumbs].map(i => [i, pic(i)]))
+});
 // 攻略裡寫的技能名稱都要查得到，而且在那條賽道、那種跑法真的有身距
 const table = infoOf(skills, PREPARED), wrong = [];
 for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {})) {
@@ -165,6 +173,7 @@ for (const e of EVENTS) if (e.plan) {
   if (kana) console.warn('含日文', e.id, [...new Set(kana)].join('｜'));
 }
 if (wrong.length) throw new Error('攻略內容有誤：\n' + wrong.join('\n'));
+files.planner = planner(i => `thumbs/${i}.webp`);
 const version = createHash('sha1').update(Object.values(files).join('')).digest('hex').slice(0, 8);
 
 // 頁面只需要賽道的外觀資料
@@ -179,8 +188,9 @@ const app = await bundle('files', i => `icons/${i}.webp`, { VERSION: JSON.string
 fs.rmSync('dist-single', { recursive: true, force: true });
 fs.rmSync('dist', { recursive: true, force: true });
 write('dist/index.html', page(`<script src="app.js?v=${av}"></script>`, `<link rel="preload" as="script" href="app.js?v=${av}"><link rel="preload" as="script" href="data/skills.js?v=${version}">`));
-write('dist/app.js', app); fs.cpSync('data/icons', 'dist/icons', { recursive: true });
+write('dist/app.js', app); fs.cpSync('data/icons', 'dist/icons', { recursive: true }); fs.cpSync('data/thumbs', 'dist/thumbs', { recursive: true });
 for (const [k, v] of Object.entries(files)) write(`dist/data/${k}.js`, `UMA[${JSON.stringify(k)}]=${v}`);
+files.planner = planner(i => `data:image/webp;base64,${fs.readFileSync(`data/thumbs/${i}.webp`, 'base64')}`);
 const inline = Object.entries(files).map(([k, v]) => `${JSON.stringify(k)}:${v}`).join(',');
 write('dist-single/賽馬娘攻略.html', page(`<script>${`var UMA={${inline}};${await bundle('single', i => `data:image/webp;base64,${fs.readFileSync(`data/icons/${i}.webp`, 'base64')}`)}`.replace(/<\/script/gi, '<\\/script')}</script>`));
 console.log('版本', version, Object.entries({ 頁面: 'dist/index.html', 程式: 'dist/app.js', 技能: 'dist/data/skills.js', 細節: 'dist/data/details.js', 東京2400: 'dist/data/10606.js', 單檔版: 'dist-single/賽馬娘攻略.html' }).map(([n, f]) => `${n} ${(fs.statSync(f).size / 1024).toFixed(0)}KB`).join('，'));

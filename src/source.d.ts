@@ -17,6 +17,7 @@ declare module '@source' {
 	export type Alt = { evo?: string, pre: string, cond: string, baseDuration: number, effects: {type: number, target: number, modifier: number}[] };
 	export const courses: {[id: string]: any};
 	export function info(): Promise<{[id: string]: Info}>;
+	export function lazy(name: string): Promise<any>;
 	export function alts(id: string): Promise<Alt[]>;
 	/** 可能同步也可能稍後才呼叫 take */
 	export function load(course: number, style: string, take: (rows: [string, Row][], done: number) => void): Promise<void> | void;

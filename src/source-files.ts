@@ -14,6 +14,8 @@ function file(name: string): Promise<any> {
 	});
 }
 export const info = () => file('skills');
+/** 技能配置推薦要的資料（planner）和試算程式（odds），開那一頁才讀 */
+export const lazy = (name: string) => file(name);
 export const alts = (id: string) => file('details').then(d => d[id]);
 export const load = (course: number, style: string, take: any) =>
 	Promise.all([file('' + course), info()]).then(([text, skills]) => take(unpack(text, style, Object.keys(skills)), 1));
