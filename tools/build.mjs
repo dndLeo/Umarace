@@ -120,7 +120,7 @@ if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.pa
   const serOf = t => skills[t[0]].cat == 'inherit' ? t[0] : ser(t[0]), fastList = split([...fast, ...add, ...spare]).filter(t => accel(now(t[0])));
   const part = t => t[3] == '自帶' ? 0 : picked.includes(serOf(t)) ? 1 : skills[t[0]].cat == 'gold' ? 2 : 3;
   const sortFast = () => fastList.sort((a, b) => part(a) - part(b) || accel(now(b[0])) - accel(now(a[0])) || solo(b) - solo(a));
-  // 速度技能：金技在前、白技（含繼承固有）在後，各自照 CP 值（疊上去多幾身 ÷ PT）由高到低；一步點到金技的，白技沿用同一個 CP 值
+  // 速度技能：金技在前、白技（含繼承固有）在後，同一組裡照頁面寫的馬身由多到少，一樣多的照 CP 值（疊上去多幾身 ÷ PT）；一步點到金技的，白技沿用同一個 CP 值
   const isG = t => skills[t[0]].cat == 'gold', speed = rest.flatMap(t => split([t]).map(y => [y[0], y[1], y[2], y[3], t[2] / t[1]])).sort((a, b) => b[4] - a[4]);
   // 推薦加速：固有 > 自帶 > CP 值高的，湊到攻略的建議量（accel）。同系列只算最高階；起跑、中盤前段的加速幫不到終盤，不算
   const late = i => skills[i].alternatives.some(a => a.effects.some(y => y.type == 31 && y.target == 1) && /phase|corner|straight|slope|lastspurt|remain_distance|distance_rate>|change_order/.test(a.condition) && !/phase==0|^always==1$|phase(_laterhalf)?_random==1/.test(a.condition));
@@ -136,7 +136,7 @@ if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.pa
   if (got < lo) { const g = line.find(g => g.skip); if (g) take(g); }
   sortFast();
   (order[j.key] ??= []).push({ pt, cards: cardsOf(x, ev, j.st, j.fit(x.deck).l), start, best: [got, mine ? [`固有 ${mine}`, ...best] : best], accel: mine, name: x.name, look: x.look, grow: kit.grow?.[0] ?? 0, evo: x.evo.map(([i, o, up, s, rest]) => [skills[i].name, skills[o].name, up, s, rest.map(y => skills[y].name), (s ? scen.evo.find(y => y[0] == i)[2] : evo[i]) ?? '']),
-    other: [...new Set(Object.values(kit.evo))].filter(o => !turned[o]).map(o => [skills[o].name, none(o)]), scen: scen ? [scen.name, scen.max, scen.limit] : null, plain, fast: fastList.map(t => [show(t), accel(now(t[0]))]), speed: [speed.filter(isG), speed.filter(t => !isG(t))].map(l => l.map(slow)), debuff: none0.filter(slows).map(([i,, k]) => plainTag(i, k)), skip: none0.filter(y => !slows(y)).map(([i, w, k]) => (isAcc(i) ? tag : plainTag)(i, k) + (w ? '（點到前一階就好）' : '')), deck: x.deck.map(c => [c, cards[c].name, TYPE[cards[c].type], x.swap.some(w => w.in == c)]), swap: x.swap.map(w => ({ out: cards[w.out].name, in: cards[w.in].name, day: cards[w.in].date, est: cards[w.in].est ?? 0, up: w.up, own: w.own, more: w.more.map(n), less: w.less.map(n) })) });
+    other: [...new Set(Object.values(kit.evo))].filter(o => !turned[o]).map(o => [skills[o].name, none(o)]), scen: scen ? [scen.name, scen.max, scen.limit] : null, plain, fast: fastList.map(t => [show(t), accel(now(t[0]))]), speed: [speed.filter(isG), speed.filter(t => !isG(t))].map(l => l.map(slow).sort((a, b) => b[1] - a[1])), debuff: none0.filter(slows).map(([i,, k]) => plainTag(i, k)), skip: none0.filter(y => !slows(y)).map(([i, w, k]) => (isAcc(i) ? tag : plainTag)(i, k) + (w ? '（點到前一階就好）' : '')), deck: x.deck.map(c => [c, cards[c].name, TYPE[cards[c].type], x.swap.some(w => w.in == c)]), swap: x.swap.map(w => ({ out: cards[w.out].name, in: cards[w.in].name, day: cards[w.in].date, est: cards[w.in].est ?? 0, up: w.up, own: w.own, more: w.more.map(n), less: w.less.map(n) })) });
 }
 // 好用的技能＝三個來源的總和：每隻推薦角色實際用的六張（換過卡的照換完的）、種馬卡、攻略點名的（good，must 由頁面排最前面）。替換卡不算。○和◎都列
 for (const [key, l] of Object.entries(lists)) {
