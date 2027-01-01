@@ -14,12 +14,20 @@ const parser = getParser(conditionsWithActivateCountsAsRandom);
 const LATE = 0.2;
 /** 只回復體力的技能 core.ts 沒有整理過（身距表算不出來）：留下看得到位置的條件，對手、名次、運氣當作成立 */
 const PLACE = /^(phase|phase_.*|corner|corner_random|all_corner_random|straight_random|slope|up_slope_random|down_slope_random|distance_rate|distance_rate_after_random|remain_distance|is_finalcorner|is_finalcorner_.*|is_last_straight|is_last_straight_onetime|is_lastspurt|accumulatetime|distance_type|running_style|ground_type|track_id|course_distance|rotation|is_basis_distance|straight_front_type|activate_count_(start|end_after|later_half|all))$/;
+const OPEN = new Set([...JSON.stringify(SKILLS).matchAll(/is_used_skill_id==(\d+)/g)].map(m => m[1]));   // 能開啟別招的，例如「衝動」
 for (const id in SKILLS) {
-	const s = SKILLS[id]; if (PREPARED[id] || !s.alternatives.some((a: any) => a.effects.some((e: any) => e.type == 9 && e.target == 1 && e.modifier > 0))) continue;
+	const s = SKILLS[id]; if (PREPARED[id] || !OPEN.has(id) && !s.alternatives.some((a: any) => a.effects.some((e: any) => e.type == 9 && e.target == 1 && e.modifier > 0))) continue;
 	s.raw = s.alternatives.map((a: any) => [a.precondition, a.condition]); s.wisdomCheck = 0;
 	const keep = (c: string) => c.split('@').map(x => x.split('&').map(t => PLACE.test(/^[a-z_0-9]+/.exec(t)?.[0] ?? '') ? t : 'always==1').join('&')).join('@');
 	for (const a of s.alternatives) { a.condition = keep(a.condition); if (a.precondition) a.precondition = keep(a.precondition); }
 }
+const isHeal = (id: string) => SKILLS[id].alternatives.some((a: any) => a.effects.some((e: any) => e.type == 9 && e.target == 1 && e.modifier > 0));
+/** 有一段要先發動別招才生效：used＝哪幾招；heal＝之前要先回復幾次；now＝中盤前半要發動過回復技（Joy to the World）。core.ts 把這些當成成立，這裡照實判斷 */
+type Key = { used: string[], heal: number, now: boolean };
+const keyOf = (text: string): Key | null => {
+	const used = [...text.matchAll(/is_used_skill_id==(\d+)/g)].map(m => m[1]), heal = Math.max(0, ...[...text.matchAll(/activate_count_heal>=(\d+)/g)].map(m => +m[1])), now = /is_activate_heal_skill==1/.test(text);
+	return used.length || heal || now ? { used: [...new Set(used)], heal, now } : null;
+};
 /** 體力。和 tools/stamina.mjs 一樣偏保守：下坡省體力不算，中盤搶位、逃馬搶領頭的額外消耗算進去 */
 class Tank extends GameHpPolicy {
 	t = 0; share = 1; healed = false; drain: number; spot: number;
@@ -67,7 +75,8 @@ export function judge(job: Setup, N = DRAWS) {
 	const WISE = Math.max(0.2, 1 - 90 / stat.wisdom), nige = job.style == 'nige', G = B.horse.guts, last = B.course.straights[B.course.straights.length - 1].start;
 	/** 追比：目標速度、加速度各加多少（看意志力） */
 	const duelV = (200 * G) ** 0.708 * 1e-4, duelA = (160 * G) ** 0.59 * 1e-4;
-	type Ready = { tag: string, order: number[], fires: boolean[], need: [number, number, number] | null, list: { x: any, r: any[] }[] };
+	type Part = { x: any, r: any[], key: Key | null };
+	type Ready = { /** 前提沒成立時剩下的效果 */ plain: Part[] | null, tag: string, order: number[], fires: boolean[], need: [number, number, number] | null, list: Part[] };
 	const made = new Map<string, Ready>(), seat = (k: number) => job.seat[(k * 7 + 3) % N * job.seat.length / N | 0];
 	const ready = (id: string): Ready => {
 		const old = made.get(id); if (old) return old;
@@ -76,9 +85,21 @@ export function judge(job: Setup, N = DRAWS) {
 		const rnd = () => (h = Math.imul(h ^ h >>> 15, 2246822519) + 0x9e3779b9 >>> 0) / 2 ** 32;
 		const mix = () => { const o = Array.from({ length: N }, (_, i) => i); for (let i = N - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; };
 		const order = mix(), draw = mix(), p = luck(id, job.runners, stat.wisdom) * (unique.has(id) ? 1 : WISE), rank = job.rank[id];
+		// 一段一段建，才知道哪一段有前提；有前提的那段不成立時，改用沒有前提的那幾段（和遊戲一樣往下找）
+		const S = SKILLS[id], all = S.alternatives, build = (use: any[]): Part[] => {
+			const keys = new Map<any, Key | null>(use.map(a => [a, keyOf((S.raw[all.indexOf(a)] as string[]).join('&'))])), out: Part[] = [];
+			S.alternatives = use; const full = buildSkillData(B.base, B.params, B.course, B.whole, parser, id, 1).filter((x: any) => x.regions[0].start < 9999); S.alternatives = all;
+			for (const x of full) {
+				// 用效果和位置認出是哪一段
+				const from = use.find(a => { S.alternatives = [a]; const y = buildSkillData(B.base, B.params, B.course, B.whole, parser, id, 1)[0]; S.alternatives = all; return y && y.regions[0].start == x.regions[0].start && y.regions.length == x.regions.length && JSON.stringify(y.effects) == JSON.stringify(x.effects); });
+				out.push({ x, r: spread(x.samplePolicy, x.regions), key: from ? keys.get(from)! : null });
+			}
+			return out;
+		}, list = build(all), free = all.filter((_: any, i: number) => !keyOf((S.raw[i] as string[]).join('&')));
 		const now = {
+			plain: list.some(x => x.key) ? free.length ? build(free) : [] : null,
 			tag: String.fromCharCode(made.size + 1), order, need: need(id), fires: draw.map((d, k) => d + 0.5 < p * N && (!rank || rank.includes(seat(k)))),
-			list: buildSkillData(B.base, B.params, B.course, B.whole, parser, id, 1).filter((x: any) => x.regions[0].start < 9999).map((x: any) => ({ x, r: spread(x.samplePolicy, x.regions) }))
+			list
 		};
 		made.set(id, now); return now;
 	};
@@ -121,10 +142,22 @@ export function judge(job: Setup, N = DRAWS) {
 		const all = ids.map(id => ({ id, ...ready(id) })); let t = 0;
 		for (let k = 0; k < N; k += step) {
 			if (rankOf.get(k)! % parts != part) continue;
-			const spot = (x: typeof all[0]) => x.list.map(({ r }) => r[Math.floor(x.order[k] * r.length / N)]), on = all.filter(x => x.fires[k] && x.list.length).map(x => ({ ...x, at: spot(x) }));
+			const spot = (x: typeof all[0]) => x.list.map(({ r }) => r[Math.floor(x.order[k] * r.length / N)]), lit = all.filter(x => x.fires[k] && x.list.length).map(x => ({ ...x, at: spot(x), mark: '' })), on = lit.map(x => {
+				if (!x.plain) return x;
+				const heals = lit.filter(y => y.id != x.id && isHeal(y.id)).map(y => y.at[y.at.length - 1]).sort((a, b) => a.start - b.start);
+				let at = x.at, ok = true; x.list.forEach(({ key, x: p }, i) => {
+					if (!key) return;
+					// 要先回復幾次：到第幾次回復為止；隨機位置的要在那之後，固定位置的就等到那時候才發動
+					const nth = key.heal ? heals[key.heal - 1] : null, end = p.regions[p.regions.length - 1].end, hit = nth && x.list[i].r.length == 1 && nth.start > at[i].start && nth.start < end ? nth : null;
+					if (key.used.some(u => !lit.some(y => y.id == u)) || key.now && !heals.some(h => h.start >= D / 6 - 1 && h.start < D * 5 / 12) || key.heal && !(nth && (hit || nth.start <= at[i].start))) ok = false;
+					else if (hit) at = at.map((a, j) => j == i ? hit : a);
+				});
+				if (ok) return { ...x, at, mark: '+' + at.map(a => a.start | 0) };
+				const list = x.plain; return { ...x, list, at: spot({ ...x, list }), mark: '-' };
+			}).filter(x => x.list.length);
 			const go = on.filter(x => !x.need || on.filter(y => y != x && !y.need && y.at[0].start >= x.need![0] * D - 1 && y.at[0].start < x.need![1] * D).length >= x.need[2]);
 			// 這次會發動的技能和之前跑過的一樣，結果就一樣，不用再跑
-			const key = go.map(x => x.tag).join(''); let v = seen[k].get(key);
+			const key = go.map(x => x.tag + x.mark).join(''); let v = seen[k].get(key);
 			if (v === undefined) seen[k].set(key, v = one(go.flatMap(({ id, list, at }) => list.map(({ x }, i) => ({ skillId: id, perspective: x.perspective, rarity: x.rarity, extraCondition: x.extraCondition, effects: x.effects.slice(), trigger: at[i] })))));
 			t += time0 - v.t; tally.spurt += +v.spurt; tally.left += +v.left; tally.duel += +v.duel;
 		}
@@ -138,12 +171,12 @@ export function judge(job: Setup, N = DRAWS) {
 		return { ...out, lack };
 	};
 	/** 要先發動幾個技能的那幾招，各有哪些技能能幫忙湊數 */
-	const needs = (ids: string[]): Needs => Object.fromEntries(ids.flatMap(id => { const q = ready(id).need; return q ? [[id, { n: q[2], from: ids.filter(y => { const o = ready(y), r = o.list[0]?.r; return y != id && !o.need && r && r.every(z => z.start >= q[0] * D - 1 && z.start < q[1] * D) && o.fires.filter(Boolean).length > N / 2; }) }]] : []; }));
-	/** 終盤（跑完 2/3 以後）的加速度：照這條賽道的發動位置看，過半的機會有一半以上的時間落在終盤才算；序盤、中盤的不算 */
+	const needs = (ids: string[]): Needs => Object.fromEntries(ids.flatMap(id => { const q = ready(id).need; if (!q && ready(id).plain) { const h = Math.max(0, ...ready(id).list.map(x => x.key ? Math.max(x.key.heal, +x.key.now) : 0)), from = ids.filter(y => y != id && isHeal(y)); return h && from.length ? [[id, { n: h - 1, from }]] : []; } return q ? [[id, { n: q[2], from: ids.filter(y => { const o = ready(y), r = o.list[0]?.r; return y != id && !o.need && r && r.length && r.every(z => z.start >= q[0] * D - 1 && z.start < q[1] * D) && o.fires.filter(Boolean).length > N / 2; }) }]] : []; }));
+	/** 終盤（跑完 2/3 以後）的加速度：照這條賽道的發動位置看，過半的機會會接進終盤（效果至少四分之一在終盤）才算，例如中盤尾段下坡發動、延續到終盤的；整段在序盤、中盤的不算 */
 	const late = (ids: string[]) => Object.fromEntries(ids.map(id => [id, Math.max(0, ...ready(id).list.map(({ x, r }) => {
 		const a = x.effects.filter((e: any) => e.type == 31 && e.modifier > 0); if (!a.length) return 0;
 		const run = Math.max(...a.map((e: any) => e.baseDuration)) * D / 1000 * 20;
-		return r.filter(p => p.start + run / 2 >= D * 2 / 3).length * 2 >= r.length ? Math.round(a.reduce((v: number, e: any) => v + e.modifier, 0) * 1000) / 1000 : 0;
+		return r.filter(p => p.start + run * 0.75 >= D * 2 / 3).length * 2 >= r.length ? Math.round(a.reduce((v: number, e: any) => v + e.modifier, 0) * 1000) / 1000 : 0;
 	}))] as const).filter(x => x[1]));
 	return { gain, needs, stamina, late, bare: time0 };
 }
