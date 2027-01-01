@@ -139,11 +139,17 @@ export function judge(job: Setup, N = DRAWS) {
 	};
 	/** 要先發動幾個技能的那幾招，各有哪些技能能幫忙湊數 */
 	const needs = (ids: string[]): Needs => Object.fromEntries(ids.flatMap(id => { const q = ready(id).need; return q ? [[id, { n: q[2], from: ids.filter(y => { const o = ready(y), r = o.list[0]?.r; return y != id && !o.need && r && r.every(z => z.start >= q[0] * D - 1 && z.start < q[1] * D) && o.fires.filter(Boolean).length > N / 2; }) }]] : []; }));
-	return { gain, needs, stamina, bare: time0 };
+	/** 終盤（跑完 2/3 以後）的加速度：照這條賽道的發動位置看，過半的機會有一半以上的時間落在終盤才算；序盤、中盤的不算 */
+	const late = (ids: string[]) => Object.fromEntries(ids.map(id => [id, Math.max(0, ...ready(id).list.map(({ x, r }) => {
+		const a = x.effects.filter((e: any) => e.type == 31 && e.modifier > 0); if (!a.length) return 0;
+		const run = Math.max(...a.map((e: any) => e.baseDuration)) * D / 1000 * 20;
+		return r.filter(p => p.start + run / 2 >= D * 2 / 3).length * 2 >= r.length ? Math.round(a.reduce((v: number, e: any) => v + e.modifier, 0) * 1000) / 1000 : 0;
+	}))] as const).filter(x => x[1]));
+	return { gain, needs, stamina, late, bare: time0 };
 }
 
 const me = globalThis as any;
 if (typeof me.WorkerGlobalScope != 'undefined') {
 	let J: ReturnType<typeof judge>;
-	me.onmessage = (e: any) => { const { id, job, ids, tank, sets, step, part, parts } = e.data; try { if (job) { J = judge(job); me.postMessage({ id, out: J.needs(ids) }); } else if (tank) me.postMessage({ id, out: J.stamina(tank, ids) }); else me.postMessage({ id, out: sets.map((s: string[]) => J.gain(s, step, part, parts)) }); } catch (x: any) { me.postMessage({ id, error: String(x?.stack ?? x) }); } };
+	me.onmessage = (e: any) => { const { id, job, ids, tank, sets, step, part, parts } = e.data; try { if (job) { J = judge(job); me.postMessage({ id, out: { needs: J.needs(ids), late: J.late(ids) } }); } else if (tank) me.postMessage({ id, out: J.stamina(tank, ids) }); else me.postMessage({ id, out: sets.map((s: string[]) => J.gain(s, step, part, parts)) }); } catch (x: any) { me.postMessage({ id, error: String(x?.stack ?? x) }); } };
 }

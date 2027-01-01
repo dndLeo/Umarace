@@ -8,7 +8,7 @@ import { place } from './guide';
 import { solve, Job, Needs, Plan, Ware, Build } from './solver';
 
 type Horse = { id: number, date: string, est?: number, own: string, gene: [string, string], apt: string, kit: number[], evo: { [pink: string]: number } };
-type Bag = { roster: { [key: string]: Horse }, cards: { [id: string]: Card }, /** 全部白技、金技（含算不出身距的） */ names: { [id: string]: Pick<Info, 'name' | 'cat' | 'sp'> }, pics: { [id: string]: string }, /** 每招終盤的加速度（固有算全部）；速度＋加速度的混合技能當速度技能，不列 */ accel: { [id: string]: number }, /** 回復技、加耐力的技能；info＝身距表沒有的才附 */ tanks: { [id: string]: { info?: Info, place: [string, string, number][][] } } };
+type Bag = { roster: { [key: string]: Horse }, cards: { [id: string]: Card }, /** 全部白技、金技（含算不出身距的） */ names: { [id: string]: Pick<Info, 'name' | 'cat' | 'sp'> }, pics: { [id: string]: string }, /** 回復技、加耐力的技能；info＝身距表沒有的才附 */ tanks: { [id: string]: { info?: Info, place: [string, string, number][][] } } };
 /** 清單的一列。白技的○和◎、金技各自有提示等級，所以分開列 */
 type Line = { key: string, ids: string[], kind: 'own' | 'gene' | 'card' | 'extra', from: string[], lv: number, sure: boolean };
 type State = { event: string, style: Style, horse: string, gene: string[], cards: string[], pick: { [k: string]: number }, off: string[], lv: { [key: string]: number }, must: string[], extra: string[], pt: string, sharp: boolean, /** 玩家改過的五圍；沒改的用預設 */ stat: { [k: string]: string }, /** 場地、距離、腳質適性 */ apt: string[] };
@@ -182,7 +182,7 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 		const sc = scen(), evos = [...new Set(Object.values(h.evo))].map(o => [String(o), pinks(String(o)).sort((a, b) => val(b) - val(a))] as [string, string[]]).filter(x => x[1].length), sevo = (sc?.evo ?? []).filter(x => !why(x[0])).map(x => [x[0], x[1]] as [string, string]);
 		const own = why(h.own) ? [] : [h.own], ids = [...new Set([...own, ...list.flatMap(w => w.t.map(t => t.id)), ...evos.flatMap(x => x[1]), ...sevo.map(x => x[0])])].filter(i => !why(i)), [a, b] = seats(e, S.style), seat = Array.from({ length: b - a + 1 }, (_, i) => a + i);
 		const rank = Object.fromEntries(ids.map(i => [i, seat.filter(p => passes(table[i], e, p))] as const).filter(x => x[1].length < seat.length));
-		const build = { ...Object.fromEntries(STAT.map(([k]) => [k, statOf(k)])), apt: S.apt } as Build, job: Job = { course: e.course, style: S.style, build, runners: runners(e), own, seat, rank, list: list.map(({ t, floor }) => ({ t, floor })), live: ids, evos, sevo, accel: { of: B.accel, own: B.accel[h.own] ?? 0, ...want(), mine: list.flatMap((w, i) => w.line.kind == 'own' ? [i] : []) }, smax: sc?.max ?? 0, budget: +S.pt };
+		const build = { ...Object.fromEntries(STAT.map(([k]) => [k, statOf(k)])), apt: S.apt } as Build, job: Job = { course: e.course, style: S.style, build, runners: runners(e), own, seat, rank, list: list.map(({ t, floor }) => ({ t, floor })), live: ids, evos, sevo, accel: { of: {}, own: 0, ...want(), mine: list.flatMap((w, i) => w.line.kind == 'own' ? [i] : []) }, smax: sc?.max ?? 0, budget: +S.pt };
 		return { job, list, idle };
 	}
 	async function go() {
@@ -191,7 +191,8 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 		busy = true; note('計算中…'); out.innerHTML = '<div class="bar"><div id="p-bar"></div></div>'; out.scrollIntoView({ block: 'nearest' });
 		try {
 			const c = await hire(); if (me != run) return;
-			const { list: _, live: ids, evos: _e, sevo: _s, budget: _b, smax: _m, accel: _a, ...setup } = job, needs: Needs = (await Promise.all(Array.from({ length: c.n }, (_, i) => c.ask(i, { job: setup, ids }))))[0];
+			const { list: _, live: ids, evos: _e, sevo: _s, budget: _b, smax: _m, accel: _a, ...setup } = job, { needs, late }: { needs: Needs, late: { [id: string]: number } } = (await Promise.all(Array.from({ length: c.n }, (_, i) => c.ask(i, { job: setup, ids }))))[0];
+			job.accel = { ...job.accel!, of: late, own: sum(job.own.map(i => late[i] ?? 0)) };
 			// 一批組合平均分給每個 Worker；誰先做完誰接下一份
 			// 照抽樣分組，不照技能組合分：每個 Worker 固定先算自己那幾組，跑過的比賽才重複用得到；先算完的幫忙算別人的
 			const score = async (sets: string[][], step: number) => {
@@ -203,22 +204,22 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 			if (me != run) return;
 			// 推薦的整套跑 100 次，看體力撐不撐得住
 			const top = new Map(plan.steps.map(([i, n]) => [i, list[i].t[n - 1].id])), set = [...new Set([...job.own, ...[...top.values()].map(i => plan.turn[i] ?? i)])].filter(i => ids.includes(i)).sort(), tank = await c.ask(0, { tank: set, ids: job.own }); if (me != run) return;
-			busy = false; note(); show(plan, list, idle, tank); out.scrollIntoView({ block: 'start', behavior: 'smooth' });
+			busy = false; note(); show(plan, list, idle, tank, job.accel); out.scrollIntoView({ block: 'start', behavior: 'smooth' });
 		} catch (x) { if (me != run) return; console.error(x); halt(); busy = false; note(); out.innerHTML = '<p class="lead">這次沒有算完，請再按一次確認。</p>'; }
 	}
-	function show(p: Plan, list: (Ware & { line: Line })[], idle: Line[], tank: { spurt: number, left: number, duel: number, lack: number }) {
-		const up = (v: number) => `${v < 0.0005 ? '+0' : v < 0.01 ? '不到 0.01' : '+' + v.toFixed(2)} 身`, kind = (i: string) => { const x = p.turn[i] ?? i, f = table[x]?.eff as string; return f == 'accel' ? 'fast' : f == 'heal' || B.tanks[x] && !(val(x) > 0) ? 'heal' : 'slow'; }, part: { [k: string]: string[] } = { fast: [], more: [], slow: [], heal: [] }, late = new Set(p.extra.map(x => x.join())), lv = list.map(() => 0), fixed = { n: 0, pt: 0 };
+	function show(p: Plan, list: (Ware & { line: Line })[], idle: Line[], tank: { spurt: number, left: number, duel: number, lack: number }, acc: NonNullable<Job['accel']>) {
+		const up = (v: number) => `${v < 0.0005 ? '+0' : v < 0.01 ? '不到 0.01' : '+' + v.toFixed(2)} 身`, kind = (i: string) => { const x = p.turn[i] ?? i, f = table[x]?.eff as string; return f == 'accel' || acc.of[x] ? 'fast' : f == 'heal' || B.tanks[x] && !(val(x) > 0) ? 'heal' : 'slow'; }, part: { [k: string]: string[] } = { fast: [], more: [], slow: [], heal: [] }, over = new Set(p.extra.map(x => x.join())), lv = list.map(() => 0), fixed = { n: 0, pt: 0 };
 		for (const [i, n, c, v] of p.steps) {
 			// 玩家自己指定必點的不用再推薦，只算進花費和總馬身
 			if (lv[i] < list[i].floor) { fixed.n++; fixed.pt += c; lv[i] = n; continue; }
-			const w = list[i], top = w.t[n - 1].id, to = part[late.has(`${i},${n}`) ? 'more' : kind(top)], src = w.line.kind == 'own' ? '自帶' : w.line.kind == 'gene' ? '繼承' : w.line.kind == 'extra' ? '因子' : '';
+			const w = list[i], top = w.t[n - 1].id, to = part[over.has(`${i},${n}`) ? 'more' : kind(top)], src = w.line.kind == 'own' ? '自帶' : w.line.kind == 'gene' ? '繼承' : w.line.kind == 'extra' ? '因子' : '';
 			// 白技、金技分開列，身距寫在最後點的那一招
 			w.t.slice(lv[i], n).forEach((t, k, all) => to.push(`<li class="k-${cat(t.id)}">${esc(nameOf(t.id))}${p.turn[t.id] ? `<small>（進化成 ${esc(nameOf(p.turn[t.id]))}）</small>` : ''}${src ? `<small>（${src}）</small>` : ''}<span class="ac">${num(t.cost)} PT${k == all.length - 1 ? `<b>${table[t.id] && !why(p.turn[t.id] ?? t.id) ? up(v) : '不計身距'}</b>` : ''}</span></li>`));
 			lv[i] = n;
 		}
 		const block = (name: string, l: string[]) => l.length ? `<h3>${name}</h3><ul class="sk">${l.join('')}</ul>` : '', left = +S.pt - p.spent;
 		const rest = [...p.rest].sort((a, b) => b[1] - a[1]).map(([i, v, c]) => `<li>${esc(nameOf(list[i].t[list[i].t.length - 1].id))}<span class="ac">${num(c)} PT<b>${up(v)}</b></span></li>`), skip = idle.map(l => `<li>${esc(label(l))}<small>（${esc(useless(l))}）</small></li>`);
-		$('#p-out').innerHTML = `<div class="box"><h2>推薦點法</h2><dl class="sum"><div><dt>期望</dt><dd>${(p.total - tank.lack).toFixed(2)}<small>身</small></dd></div><div><dt>花費</dt><dd>${num(p.spent)}<small>PT</small></dd></div><div><dt>剩下</dt><dd>${num(left)}<small>PT</small></dd></div></dl><p class="sub">清單裡這場有用的技能全部點完要 ${num(sum(list.flatMap(w => w.t.map(x => x.cost))))} PT。</p><p class="tank"><b>耐力 ${statOf('stamina')}：</b>跑 100 次，全力衝刺 ${tank.spurt} 次、跑完還有體力 ${tank.left} 次、追比撐到終點 ${tank.duel} 次。${tank.left < 90 ? '<b class="bad">耐力不夠，會在終點前沒體力，先補耐力或回復技。</b>' : ''}</p>${fixed.n ? `<p class="sub">花費已包含你指定必點的 ${fixed.n} 招，共 ${num(fixed.pt)} PT。</p>` : ''}<p class="tank"><b>加速度 ${p.accel}：</b>建議 ${advice()}${B.accel[B.roster[S.horse].own] ? `，固有已有 ${B.accel[B.roster[S.horse].own]}` : ''}。${p.accel < want().lo ? '清單裡的加速還湊不到。' : '夠了，剩下的 PT 先點速度。'}</p>${block('加速度技能', part.fast)}${block('速度技能', part.slow)}${block('回復、耐力技能', part.heal)}${block('PT 有剩再點的加速', part.more)}${p.steps.length ? '' : '<p class="sub">這些 PT 不夠點任何有用的技能。</p>'}
+		$('#p-out').innerHTML = `<div class="box"><h2>推薦點法</h2><dl class="sum"><div><dt>期望</dt><dd>${(p.total - tank.lack).toFixed(2)}<small>身</small></dd></div><div><dt>花費</dt><dd>${num(p.spent)}<small>PT</small></dd></div><div><dt>剩下</dt><dd>${num(left)}<small>PT</small></dd></div></dl><p class="sub">清單裡這場有用的技能全部點完要 ${num(sum(list.flatMap(w => w.t.map(x => x.cost))))} PT。</p><p class="tank"><b>耐力 ${statOf('stamina')}：</b>跑 100 次，全力衝刺 ${tank.spurt} 次、跑完還有體力 ${tank.left} 次、追比撐到終點 ${tank.duel} 次。${tank.left < 90 ? '<b class="bad">耐力不夠，會在終點前沒體力，先補耐力或回復技。</b>' : ''}</p>${fixed.n ? `<p class="sub">花費已包含你指定必點的 ${fixed.n} 招，共 ${num(fixed.pt)} PT。</p>` : ''}<p class="tank"><b>終盤加速度 ${p.accel}：</b>建議 ${advice()}${acc.own ? `，固有已有 ${acc.own}` : ''}。${p.accel < want().lo ? '清單裡的加速還湊不到。' : '夠了，剩下的 PT 先點速度。'}</p>${block('加速度技能', part.fast)}${block('速度技能', part.slow)}${block('回復、耐力技能', part.heal)}${block('PT 有剩再點的加速', part.more)}${p.steps.length ? '' : '<p class="sub">這些 PT 不夠點任何有用的技能。</p>'}
 ${rest.length || skip.length ? `<details class="more"><summary>沒點的技能（${rest.length + skip.length}）</summary>${rest.length ? `<p class="sub">數字是照上面點完後，再加這一招會多幾身。</p><ul class="sk">${rest.join('')}</ul>` : ''}${skip.length ? `<h3>這場不算身距的</h3><ul class="sk">${skip.join('')}</ul>` : ''}</details>` : ''}</div>`;
 	}
 
