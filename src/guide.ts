@@ -107,8 +107,8 @@ export function guideView(root: HTMLElement) {
 
 	// 支援卡清單：分級、理由、給的好技能、上線狀態
 	const cardList = (id: string, list: CardPick[], start: string) => `<ul class="chars">${list.map(([c, use, why]) => {
-		const d = decks[id], [name, type, rare, date, [like, lv, rate, pt]] = d.cards[c];
-		return `<li><div class="ch"><b class="use u${['必備', '優先', '自由', '替換'].indexOf(use)}">${use}</b><strong>${name}</strong><span>${type}・${rare}</span></div><p>${why}</p>${like || lv || pt ? `<p class="sub">滿凸：得意率 ${like}、提示 Lv+${lv}、提示率 +${rate}%、技能 PT +${pt}</p>` : ''}<p class="sub">${[d.give[c].length ? d.give[c].join('、') : '', date > start ? `<b class="soon">台服 ${date} 才上線</b>` : `台服 ${date} 上線`].filter(Boolean).join('；')}</p></li>`;
+		const d = decks[id], [name, type, rare, date, [like, lv, rate, pt], est] = d.cards[c];
+		return `<li><div class="ch"><b class="use u${['必備', '優先', '自由', '替換'].indexOf(use)}">${use}</b><strong>${name}</strong><span>${type}・${rare}</span></div><p>${why}</p>${like || lv || pt ? `<p class="sub">滿凸：得意率 ${like}、提示 Lv+${lv}、提示率 +${rate}%、技能 PT +${pt}</p>` : ''}<p class="sub">${[d.give[c].length ? d.give[c].join('、') : '', date > start ? `<b class="soon">台服${est ? '預估' : ''} ${date} 才上線</b>` : `台服${est ? '預估' : ''} ${date} 上線`].filter(Boolean).join('；')}</p></li>`;
 	}).join('')}</ul>`;
 	function support(e: Event) {
 		const q = e.plan!.styles[S.style], key = e.id + S.style, d = decks[key], start = e.est.replace(/\/(\d)(?!\d)/g, '/0$1').replace(/\//g, '-');

@@ -99,7 +99,7 @@ def who(names):
     """哪些支援卡給這個技能，新的在前"""
     s = usable(); c = json.loads((ROOT / 'data/cards.json').read_text('utf-8'))
     for n in names:
-        ids = {k for k in s if s[k]['name'] == n and s[k]['cat'] in ('white', 'gold')}
+        ids = {k for k in s if s[k]['name'].replace('◎', '○') == n.replace('◎', '○') and s[k]['cat'] in ('white', 'gold')}  # 卡片給的是○，可以買到◎
         hit = sorted(((x['date'], k, x, any(str(i) in ids for i in x['event'])) for k, x in c.items() if any(str(i) in ids for i in x['event'] + x['hint'])), key=lambda z: z[0], reverse=True)
         print(n, '→', '、'.join(f"{k}{x['name']}{x['type']}{'SR' if x['rare'] == 2 else ''}{'★' if sure else ''} {d}" for d, k, x, sure in hit[:12]) or ('沒有卡片給' if ids else '查不到，名稱要寫完整'))
 
@@ -122,7 +122,7 @@ def cards():
         if x['rarity'] < 2 or not d or not x.get('name_tw'): continue
         ok = lambda ids: [i for i in ids or [] if str(i) in s]
         c = out[x['support_id']] = {'name': x['name_tw'], 'type': x['type'], 'rare': x['rarity'], 'date': d, 'v': stats(x), 'event': ok(x.get('event_skills')), 'hint': ok((x.get('hints') or {}).get('hint_skills'))}
-        if not x.get('release_zh_tw'): c['est'] = 1
+        if not x.get('release_zh_tw') and all(b.get('is_estimated') for b in tw): c['est'] = 1  # 已公布的卡池不算預估
     (ROOT / 'data/cards.json').write_text('{\n' + ',\n'.join(f'"{k}":' + json.dumps(v, ensure_ascii=False, separators=(',', ':')) for k, v in out.items()) + '\n}\n', 'utf-8')
     print('支援卡', len(out), '張，未上線', sum('est' in c for c in out.values()))
 

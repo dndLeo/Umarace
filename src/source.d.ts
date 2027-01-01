@@ -1,6 +1,6 @@
 // 打包時由 tools/build.mjs 算好：每場每腳質的卡片資料、PT、適合做因子的技能
 declare module 'virtual:decks' {
-	export type Deck = { gold: [string, number][], pt: number[], first: string[], plan: { cards: number, total: number, spare: number, take: number, factors: string[], drop: string[] }[], cards: { [id: number]: [string, string, string, string, number[]] }, give: { [id: number]: string[] }, factors: [string, [number, boolean][]][], none: string[] };
+	export type Deck = { gold: [string, number][], pt: number[], first: string[], plan: { cards: number, total: number, spare: number, take: number, factors: string[], drop: string[] }[], cards: { [id: number]: [string, string, string, string, number[], number] }, give: { [id: number]: string[] }, factors: [string, [number, boolean][]][], none: string[] };
 	const decks: { [key: string]: Deck };
 	export default decks;
 }

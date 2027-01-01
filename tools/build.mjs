@@ -43,7 +43,7 @@ for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {
     gold: got.filter(x => table[x.id].cat == 'gold').map(x => [table[x.id].name, Math.max(0, ...skills[x.id].alternatives.flatMap(a => a.effects.filter(f => f.type == 9 && f.target == 1).map(f => f.modifier / 100)))]),
     pt: [got.length, pt, lowest(got, war, cards)], first: got.map(x => [x, steady(table, row, x.id) / x.pt]).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => table[x[0].id].name),
     plan: [false, true].map(sharp => { const b = budget(got, G.filter(i => from(i).length), table, i => steady(table, row, i), sharp); return { ...b, take: b.take.length, factors: b.factors.map(i => table[i].name), drop: b.drop.map(i => table[i].name) }; }),
-    cards: Object.fromEntries(all.map(c => [c, [cards[c].name, TYPE[cards[c].type], cards[c].rare == 2 ? 'SR' : 'SSR', cards[c].date, cards[c].v]])), give: Object.fromEntries(all.map(c => [c, best(c)])),
+    cards: Object.fromEntries(all.map(c => [c, [cards[c].name, TYPE[cards[c].type], cards[c].rare == 2 ? 'SR' : 'SSR', cards[c].date, cards[c].v, cards[c].est ?? 0]])), give: Object.fromEntries(all.map(c => [c, best(c)])),
     factors: [...G, ...must].filter(i => from(i).length).sort((a, b) => gain(b) - gain(a)).slice(0, 12).map(i => [i, from(i).sort((a, b) => b.gold - a.gold).map(x => [x.card, x.gold])]), none: G.filter(i => !any(i)).slice(0, 4).map(i => `${table[i].name}（${gain(i).toFixed(2)}）`)
   };
 }
