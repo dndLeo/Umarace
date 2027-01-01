@@ -38,7 +38,7 @@ function need(id: string): [number, number, number] | null {
 
 export function judge(job: Setup, N = DRAWS) {
 	const B = new Bench(job.course, job.style as Style, STAT), D = B.course.distance, unique = new Set(job.own);
-	type Ready = { order: number[], fires: boolean[], need: [number, number, number] | null, list: { x: any, r: any[] }[] };
+	type Ready = { tag: string, order: number[], fires: boolean[], need: [number, number, number] | null, list: { x: any, r: any[] }[] };
 	const made = new Map<string, Ready>(), seat = (k: number) => job.seat[(k * 7 + 3) % N * job.seat.length / N | 0];
 	const ready = (id: string): Ready => {
 		const old = made.get(id); if (old) return old;
@@ -48,7 +48,7 @@ export function judge(job: Setup, N = DRAWS) {
 		const mix = () => { const o = Array.from({ length: N }, (_, i) => i); for (let i = N - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; };
 		const order = mix(), draw = mix(), p = luck(id, job.runners) * (unique.has(id) ? 1 : WISE), rank = job.rank[id];
 		const now = {
-			order, need: need(id), fires: draw.map((d, k) => d + 0.5 < p * N && (!rank || rank.includes(seat(k)))),
+			tag: String.fromCharCode(made.size + 1), order, need: need(id), fires: draw.map((d, k) => d + 0.5 < p * N && (!rank || rank.includes(seat(k)))),
 			list: buildSkillData(B.base, B.params, B.course, B.whole, parser, id, 1).filter((x: any) => x.regions[0].start < 9999).map((x: any) => ({ x, r: spread(x.samplePolicy, x.regions) }))
 		};
 		made.set(id, now); return now;
@@ -70,16 +70,22 @@ export function judge(job: Setup, N = DRAWS) {
 		}
 		return s.accumulatetime.t - dt * (s.pos - D) / (s.pos - prev);
 	};
-	const time0 = run([]);
-	/** 這幾招一起帶，期望快幾身；step 越大抽越少次，粗選用 */
-	const gain = (ids: string[], step = 1) => {
-		const all = ids.map(id => ({ id, ...ready(id) })); let t = 0, n = 0;
-		for (let k = 0; k < N; k += step, n++) {
+	const time0 = run([]), seen = Array.from({ length: N }, () => new Map<string, number>());
+	// 抽樣分組：先排粗選也會用到的，每組在粗選、定案時分到的次數才會差不多
+	const turn = Array.from({ length: N }, (_, k) => k).sort((a, b) => (a % 4 ? a % 2 ? 2 : 1 : 0) - (b % 4 ? b % 2 ? 2 : 1 : 0) || a - b), rankOf = new Map(turn.map((k, i) => [k, i]));
+	/** 這幾招一起帶，期望快幾身；step 越大抽越少次，粗選用。分給多個 Worker 時每個只算第 part 組（共 parts 組），各組加起來才是答案 */
+	const gain = (ids: string[], step = 1, part = 0, parts = 1) => {
+		const all = ids.map(id => ({ id, ...ready(id) })); let t = 0;
+		for (let k = 0; k < N; k += step) {
+			if (rankOf.get(k)! % parts != part) continue;
 			const spot = (x: typeof all[0]) => x.list.map(({ r }) => r[Math.floor(x.order[k] * r.length / N)]), on = all.filter(x => x.fires[k] && x.list.length).map(x => ({ ...x, at: spot(x) }));
 			const go = on.filter(x => !x.need || on.filter(y => y != x && !y.need && y.at[0].start >= x.need![0] * D - 1 && y.at[0].start < x.need![1] * D).length >= x.need[2]);
-			t += time0 - run(go.flatMap(({ id, list, at }) => list.map(({ x }, i) => ({ skillId: id, perspective: x.perspective, rarity: x.rarity, extraCondition: x.extraCondition, effects: x.effects.slice(), trigger: at[i] }))));
+			// 這次會發動的技能和之前跑過的一樣，結果就一樣，不用再跑
+			const key = go.map(x => x.tag).join(''); let v = seen[k].get(key);
+			if (v === undefined) seen[k].set(key, v = run(go.flatMap(({ id, list, at }) => list.map(({ x }, i) => ({ skillId: id, perspective: x.perspective, rarity: x.rarity, extraCondition: x.extraCondition, effects: x.effects.slice(), trigger: at[i] })))));
+			t += time0 - v;
 		}
-		return t / n * B.perSec;
+		return t / Math.ceil(N / step) * B.perSec;
 	};
 	/** 要先發動幾個技能的那幾招，各有哪些技能能幫忙湊數 */
 	const needs = (ids: string[]): Needs => Object.fromEntries(ids.flatMap(id => { const q = ready(id).need; return q ? [[id, { n: q[2], from: ids.filter(y => { const o = ready(y), r = o.list[0]?.r; return y != id && !o.need && r && r.every(z => z.start >= q[0] * D - 1 && z.start < q[1] * D) && o.fires.filter(Boolean).length > N / 2; }) }]] : []; }));
@@ -89,5 +95,5 @@ export function judge(job: Setup, N = DRAWS) {
 const me = globalThis as any;
 if (typeof me.WorkerGlobalScope != 'undefined') {
 	let J: ReturnType<typeof judge>;
-	me.onmessage = (e: any) => { const { id, job, ids, sets, step } = e.data; try { if (job) { J = judge(job); me.postMessage({ id, out: J.needs(ids) }); } else me.postMessage({ id, out: sets.map((s: string[]) => J.gain(s, step)) }); } catch (x: any) { me.postMessage({ id, error: String(x?.stack ?? x) }); } };
+	me.onmessage = (e: any) => { const { id, job, ids, sets, step, part, parts } = e.data; try { if (job) { J = judge(job); me.postMessage({ id, out: J.needs(ids) }); } else me.postMessage({ id, out: sets.map((s: string[]) => J.gain(s, step, part, parts)) }); } catch (x: any) { me.postMessage({ id, error: String(x?.stack ?? x) }); } };
 }

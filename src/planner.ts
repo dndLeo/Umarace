@@ -174,7 +174,12 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 			const c = await hire(); if (me != run) return;
 			const { list: _, live: ids, evos: _e, sevo: _s, budget: _b, smax: _m, ...setup } = job, needs: Needs = (await Promise.all(Array.from({ length: c.n }, (_, i) => c.ask(i, { job: setup, ids }))))[0];
 			// 一批組合平均分給每個 Worker；誰先做完誰接下一份
-			const score = async (sets: string[][], step: number) => { const size = Math.max(1, Math.ceil(sets.length / c.n / 3)), res: number[] = Array(sets.length); let at = 0; await Promise.all(Array.from({ length: c.n }, async (_, i) => { while (at < sets.length) { const p = at; at += size; (await c.ask(i, { sets: sets.slice(p, p + size), step })).forEach((v: number, k: number) => res[p + k] = v); } })); return res; };
+			// 照抽樣分組，不照技能組合分：每個 Worker 固定先算自己那幾組，跑過的比賽才重複用得到；先算完的幫忙算別人的
+			const score = async (sets: string[][], step: number) => {
+				const parts = c.n * 3, left = Array.from({ length: c.n }, (_, i) => [i, i + c.n, i + 2 * c.n]), res: number[] = Array(sets.length).fill(0);
+				await Promise.all(left.map(async (own, i) => { for (;;) { const part = own.length ? own.shift() : left.reduce((a, b) => b.length > a.length ? b : a).pop(); if (part == null) return; (await c.ask(i, { sets, step, part, parts })).forEach((v: number, k: number) => res[k] += v); } }));
+				return res;
+			};
 			const plan = await solve(job, score, needs, c.n * 2, d => { const b = me == run && root.querySelector<HTMLElement>('#p-bar'); if (b) b.style.width = d * 100 + '%'; });
 			if (me != run) return;
 			busy = false; note(); show(plan, list, idle); out.scrollIntoView({ block: 'start', behavior: 'smooth' });
