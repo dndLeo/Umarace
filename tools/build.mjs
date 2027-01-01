@@ -95,8 +95,6 @@ for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {
 // 每個角色的技能順序是 tools/order.mjs 先算好的；攻略或身距改過就提醒重算
 // 加速度：有幾種觸發條件取最高的
 const r3 = v => Math.round(v * 1000) / 1000, accel = i => r3(Math.max(...skills[i].alternatives.map(a => a.effects.reduce((v, y) => v + (y.type == 31 && y.target == 1 ? y.modifier / 1e4 : 0), 0))));
-// 起跑、中盤前段的加速幫不到終盤，不算
-const late = i => skills[i].alternatives.some(a => a.effects.some(y => y.type == 31 && y.target == 1) && /phase|corner|straight|slope|lastspurt|remain_distance|distance_rate>|change_order/.test(a.condition) && !/phase==0|^always==1$|phase(_laterhalf)?_random==1/.test(a.condition));
 const order = {}, saved = JSON.parse(read('data/order.json')), old = new Set(), lists = {};
 if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.parse(results[e.course]))) {
   const x = saved[j.key]?.find(y => y.name == j.name && y.look == j.look), n = i => (table[i] ?? skills[i]).name; // 進化前是純回復的金技不在 table
@@ -104,6 +102,8 @@ if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.pa
   // 換過卡的馬耐力要另外算
   { const c = EVENTS.find(e => j.key.startsWith(e.id)).plan.chars.find(c => c.style == j.st && c.name == x.name && c.look == x.look); if (c && !!c.need != x.swap.length > 0) console.warn(c.need ? '沒換卡卻寫了 need，請刪掉' : '換過卡但沒有 need，請跑 node tools/stamina.mjs', j.key, x.name); }
   if (x.sign != j.sign) old.add(j.key.match(/^[a-z]+\d+/)[0]);
+  // 終盤的加速度：tools/order.mjs 照這條賽道的發動位置算好的，序盤、中盤的沒有
+  const late = i => x.late?.[i] ?? 0;
   const kit = chars[`${j.name}|${j.look}`] ?? { own: [], evo: {} }, turned = Object.fromEntries(x.evo.filter(y => !y[3]).map(y => [y[1], y[0]])), pink = Object.fromEntries(x.evo.filter(y => y[3]).map(y => [y[1], y[0]]));
   const { l: fitL, list: shopL } = j.fit(x.deck); (lists[j.key] ??= []).push(fitL);
   // 全點完要多少 PT：卡片技能（和自帶重複的算在自帶）、自帶技能；精髓和繼承固有用 PLAN.fixed。最後兩個是卡片技能的原價、每招都拿到提示時的最低價
@@ -125,7 +125,7 @@ if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.pa
   const spare = x.drop.filter(([i,, k, up]) => !added.has(i) && k != '繼承' && isAcc(i) && up > 0).map(([i,, k, up, cost]) => [i, cost, up, k]), none0 = x.drop.filter(([i,, k, up]) => !added.has(i) && k != '繼承' && !(up > 0)), slows = ([i]) => skills[i].alternatives.some(a => a.effects.some(y => y.target != 1 && y.modifier < 0));
   const tag = (i, k) => { const p = turned[i] && turned[i] != i ? turned[i] : pink[i]; return k == '繼承' ? titleOf({ name: n(i), who: owners[i] }, k) : (p ? `${skills[p].name}（${n(i)}進化）` : n(i)) + (k ? `（${k}）` : ''); }, show = ([i,,, k]) => tag(i, k);
   // 速度技寫進化前的名稱，玩家在卡片上看到的就是這個
-  const plainTag = (i, k) => k == '繼承' ? tag(i, k) : n(i) + (k ? `（${k}）` : ''), slow = t => { const v = ours[t[0]]?.[0] || solo(t), one = /◎$/.test(n(t[0])) ? ours[info.base(t[0], table)]?.[0] ?? 0 : 0; return [plainTag(t[0], t[3]), Math.round((v - one) * 100) / 100]; }; // ◎ 只寫比○多的部分
+  const plainTag = (i, k) => k == '繼承' ? tag(i, k) : n(i) + (k ? `（${k}）` : ''), slow = t => { if (x.opens?.includes(t[0])) return [`${n(t[0])}（${t[3]}，固有、進化技要先發動它）`, table[t[0]] ? Math.round(solo(t) * 100) / 100 : t[2]]; if (!table[t[0]]) return [plainTag(t[0], t[3]), t[2]]; const v = ours[t[0]]?.[0] || solo(t), one = /◎$/.test(n(t[0])) ? ours[info.base(t[0], table)]?.[0] ?? 0 : 0; return [plainTag(t[0], t[3]), Math.round((v - one) * 100) / 100]; }; // ◎ 只寫比○多的部分
   const now = i => turned[i] ?? pink[i] ?? i;
   // 白技、金技分開列：試算時一步點到金技的，前面補上要先點的白技（加速那組裡，白技沒有加速就不列，只寫進化後的粉技）
   const split = l => l.flatMap(t => { const w = skills[t[0]].cat == 'gold' || /◎$/.test(n(t[0])) ? info.base(t[0], table) : t[0]; return w == t[0] || x.take.some(y => y[0] == w) ? [t] : [[w, 0, 0, t[3]], t]; });
@@ -137,13 +137,13 @@ if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.pa
   const sortFast = () => fastList.sort((a, b) => part(a) - part(b) || accel(now(b[0])) - accel(now(a[0])) || solo(b) - solo(a));
   // 速度技能：金技在前、白技（含繼承固有）在後，同一組裡照頁面寫的馬身由多到少，一樣多的照 CP 值（疊上去多幾身 ÷ PT）；一步點到金技的，白技沿用同一個 CP 值
   const isG = t => skills[t[0]].cat == 'gold', speed = rest.flatMap(t => split([t]).map(y => [y[0], y[1], y[2], y[3], t[2] / t[1]])).sort((a, b) => b[4] - a[4]);
-  // 推薦加速：固有 > 自帶 > CP 值高的，湊到攻略的建議量（accel）。同系列只算最高階；起跑、中盤前段的加速幫不到終盤，不算
-  const picked = [], groups = {}; for (const t of [...fast, ...add]) { const g = groups[serOf(t)] ??= { key: serOf(t), cost: 0, up: 0, v: 0 }; g.cost += t[1]; g.up += t[2]; g.own ||= t[3] == '自帶'; if (late(now(t[0])) && accel(now(t[0])) > g.v) { g.v = accel(now(t[0])); g.name = skills[now(t[0])].name; } }
+  // 推薦加速：固有 > 自帶 > CP 值高的，湊到攻略的建議量（accel）。同系列只算最高階；只算終盤的加速度
+  const picked = [], groups = {}; for (const t of [...fast, ...add]) { const g = groups[serOf(t)] ??= { key: serOf(t), cost: 0, up: 0, v: 0 }; g.cost += t[1]; g.up += t[2]; g.own ||= t[3] == '自帶'; if (late(now(t[0])) > g.v) { g.v = late(now(t[0])); g.name = skills[now(t[0])].name; } }
   // 開跑搶位：這隻馬換完卡的六張加自帶技能，綠技湊 3 個還差幾個（看運氣的不算）
   const ev = EVENTS.find(e => j.key.startsWith(e.id)), C = courses[j.course], P = greenCards[j.key], six = j.fit(x.deck).l.mine, greenOf = (list, from) => greens(list, from, skills, ev, j.st, C), mineG = greenOf(['me'], { me: { event: kit.own, hint: [] } }), lack = (l, has) => l.filter(y => !has.some(z => ser(z.id) == ser(y.id))), deckG = lack(greenOf(x.deck, six), mineG.filter(y => !y.luck)), ownG = lack(mineG, deckG), haveG = [...ownG, ...deckG], need = Math.max(0, 3 - haveG.filter(y => !y.luck).length);
   const pair = l => l.map(y => [y.name, y.luck]), who = c => `${cards[c].name}（${TYPE[cards[c].type]}）`, want = startIds(j.st, C.distance), hasOwn = i => kit.own.some(y => ser(y) == ser(i));
   const start = { own: pair(ownG), deck: pair(deckG), need, get: want.map(i => [skills[i].name.replace(/[○◎]$/, ''), hasOwn(i), x.deck.filter(c => gives(six[c], i)).map(who), P.more.filter(c => !x.deck.includes(c) && cards[c].name != j.name && gives(P.own(c), i)).map(who)]) };
-  const goal = ev.plan.accel, nums = goal.match(/[\d.]+/g).map(Number), lo = Math.min(...nums), hi = nums.length > 1 ? Math.max(...nums) : Infinity, mine = r3(j.own.reduce((v, i) => v + accel(i), 0));
+  const goal = ev.plan.accel, nums = goal.match(/[\d.]+/g).map(Number), lo = Math.min(...nums), hi = nums.length > 1 ? Math.max(...nums) : Infinity, mine = r3(j.own.reduce((v, i) => v + late(i), 0));
   const line = Object.values(groups).filter(g => g.v).sort((a, b) => !!b.own - !!a.own || b.up / b.cost - a.up / a.cost), best = []; let got = mine;
   const take = g => { picked.push(g.key); best.push(`${g.name.replace(/（.*）/, '')}${g.own ? '（自帶）' : ''} ${g.v}`); got = r3(got + g.v); };
   for (const g of line) if (hi == Infinity ? got < lo : r3(got + g.v) <= hi) take(g); else g.skip = true;

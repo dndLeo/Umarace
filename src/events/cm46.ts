@@ -128,7 +128,7 @@ export const plan: Plan = {
 		{ name: '萬籟爭鳴', look: 'Sonata alla Menta', style: 'senkou', tier: 'B', date: '2027-05-30', own: '固有［Sonata alla Menta］', evo: ['冷性發光（萬籟爭鳴進化）', '中盤提速技發動時往前（萬籟爭鳴進化）'], why: '固有：最終直線提速。' },
 		{ name: '新宇宙', look: 'Like “ZEER”', style: 'senkou', tier: 'B', need: ['1700＋1 個金回', '1700＋1 個金回', 135, 430], date: '2026-01-02', own: 'Encounter with U', evo: ['璀璨光譜', '「METI」共鳴'], why: '固有：第 2 名以後，最終直線提速。不能帶本人的支援卡，要換掉。' },
 		{ name: '愛慕律動', look: 'Glacial Queen', style: 'sasi', tier: 'S', date: '2027-08-18', own: '固有［Glacial Queen］', evo: ['才貌雙全（愛慕律動進化）', '天賦之才（愛慕律動進化）'], why: '固有：跑完 40% 後提速。' },
-		{ name: '愛如往昔', look: '緋念誓衣', style: 'sasi', tier: 'A', date: '2026-12-27', own: '緋紅百合的激昂', evo: ['赫色胎動', '被喚醒的願望'], why: '固有：終盤彎道提速加加速。' },
+		{ name: '愛如往昔', look: '緋念誓衣', style: 'sasi', tier: 'A', need: ['1700＋1 個金回', '1700＋1 個金回', 130, 460], date: '2026-12-27', own: '緋紅百合的激昂', evo: ['赫色胎動', '被喚醒的願望'], why: '固有：終盤彎道提速加加速。' },
 		{ name: '唯獨愛你', look: '9927 Wishes', style: 'sasi', tier: 'A', date: '2026-09-22', own: 'Circulating Love♡', evo: ['串流♡衝刺', '請大家多留言為我加油！'], why: '固有：中盤後半提速。' },
 		{ name: 'ヴィクトワールピサ', look: 'Lueur Angélique', style: 'sasi', tier: 'A', date: '2027-07-17', own: '固有［Lueur Angélique］', evo: ['率直的心（ヴィクトワールピサ進化）', '天衣無縫（ヴィクトワールピサ進化）'], why: '固有：中盤後半提速。' },
 		{ name: '叢林口袋', look: '王者的吶喊', style: 'sasi', tier: 'B', date: '2025-10-15', own: 'Faith in the Feral', evo: ['猛襲之牙', '戰吼之鬼'], why: '固有：第 4～7 名，賽程過半提速。' },

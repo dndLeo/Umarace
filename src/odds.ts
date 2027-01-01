@@ -19,7 +19,7 @@ for (const id in SKILLS) {
 	const s = SKILLS[id]; if (PREPARED[id] || !OPEN.has(id) && !s.alternatives.some((a: any) => a.effects.some((e: any) => e.type == 9 && e.target == 1 && e.modifier > 0))) continue;
 	s.raw = s.alternatives.map((a: any) => [a.precondition, a.condition]); s.wisdomCheck = 0;
 	const keep = (c: string) => c.split('@').map(x => x.split('&').map(t => PLACE.test(/^[a-z_0-9]+/.exec(t)?.[0] ?? '') ? t : 'always==1').join('&')).join('@');
-	for (const a of s.alternatives) { a.condition = keep(a.condition); if (a.precondition) a.precondition = keep(a.precondition); }
+	for (const a of s.alternatives) { a.effects = a.effects.flatMap((e: any) => e.type == 32 ? [1, 2, 3, 4, 5].map(type => ({ ...e, type })) : [e]); /* 全能力提升拆成五項 */ a.condition = keep(a.condition); if (a.precondition) a.precondition = keep(a.precondition); }
 }
 const isHeal = (id: string) => SKILLS[id].alternatives.some((a: any) => a.effects.some((e: any) => e.type == 9 && e.target == 1 && e.modifier > 0));
 /** 有一段要先發動別招才生效：used＝哪幾招；heal＝之前要先回復幾次；now＝中盤前半要發動過回復技（Joy to the World）。core.ts 把這些當成成立，這裡照實判斷 */

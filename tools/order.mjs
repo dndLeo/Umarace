@@ -10,6 +10,8 @@ const FILE = 'data/order.json', bin = 'node_modules/.cache/order.mjs', N = 40, [
 const STAT = { speed: 1850, stamina: 1400, power: 1700, guts: 1600, wisdom: 1300 };
 export const sign = (job, code) => createHash('sha1').update(JSON.stringify(job) + code).digest('hex').slice(0, 10);
 
+/** 這招要先發動哪幾招才有完整效果，例如愛如往昔的固有加速要先有「衝動」 */
+const needOf = s => [...new Set([...JSON.stringify(s.raw ?? s.alternatives).matchAll(/is_used_skill_id==(\d+)/g)].map(x => x[1]))];
 /** 要算的工作：每場、每腳質、每個推薦角色一份；沒有推薦角色的腳質算一份不含固有的 */
 export function jobs(m, events, rowsOf) {
   const { lineup, wares, seats, passes, PLAN, skills, cards } = m, YEAR = 365 * 864e5, code = ['src/core.ts', 'tools/order.mjs'].map(f => fs.readFileSync(f, 'utf8').replaceAll('\r', '')).join(''), out = [];
@@ -27,8 +29,10 @@ export function jobs(m, events, rowsOf) {
       const scen = m.scenarioOf(base.war, cards), sevo = (scen?.evo ?? []).filter(([i]) => row(i)?.b > 0).sort((a, b) => row(b[0]).b - row(a[0]).b).map(x => x.slice(0, 2));
       const own = [c.own && find(c.own, 'unique')].filter(Boolean), have = new Set(kit.own.map(String)), names = new Set(kit.own.map(i => skills[i].name));
       const paid = (id, rate = 1) => ({ id: String(id), cost: Math.round((skills[id].sp || 200) * rate) }), ev = id => { const k = evos.find(x => x[0] == id); return k ? row(k[1][0]).b : row(id)?.b ?? 0; };
+      // 自帶、本身幾乎不會變快，但固有或進化技要先發動它的，也要能買
+      const opens = new Set([...own, ...evos.flatMap(x => x[1])].flatMap(i => needOf(skills[i])).filter(i => have.has(i)));
       // 自帶技能：原價，同系列合成一招（先白後金）；繼承固有照因子的折扣
-      const self = [...new Set(kit.own.map(ser))].map(k => { const l = kit.own.map(String).filter(i => ser(i) == k), g = l.find(i => skills[i].cat == 'gold'), low = m.base(g ?? l[0], skills); return { k: '自帶', t: (g && low != g ? [low, g] : [g ?? l[0]]).map(i => paid(i)) }; }).filter(w => ev(w.t.at(-1).id) > 0);
+      const self = [...new Set(kit.own.map(ser))].map(k => { const l = kit.own.map(String).filter(i => ser(i) == k), g = l.find(i => skills[i].cat == 'gold'), low = m.base(g ?? l[0], skills); return { k: '自帶', t: (g && low != g ? [low, g] : [g ?? l[0]]).map(i => paid(i)) }; }).filter(w => ev(w.t.at(-1).id) > 0 || w.t.some(x => opens.has(x.id)));
       const gift = inherit.map(i => ({ k: '繼承', t: [paid(i, PLAN.factor)], b: row(i)?.b ?? 0 }));
       // 卡片或因子也給同一招時合成一項，每階取便宜的
       const trim = l => {
@@ -37,7 +41,7 @@ export function jobs(m, events, rowsOf) {
       }, list = trim(full);
       // 名次條件：[會發動的名次]，沒有條件的不列
       const [a, b] = seats(e, st), seat = Array.from({ length: b - a + 1 }, (_, i) => a + i), all = [...own, ...evos.flatMap(x => [x[0], ...x[1]]), ...sevo.map(x => x[0]), ...inherit, ...list.flatMap(w => w.t.map(t => t.id))], ranks = ids => Object.fromEntries(ids.filter(i => m.table[i]).map(i => [i, seat.filter(p => passes(m.table[i], e, p))]).filter(x => x[1].length < seat.length)), rank = ranks(all);
-      const job = { key: `${e.id}${st}`, name: c.name, look: c.look, course: e.course, st, own, evos, hold: evos.map(x => x[0]).filter(o => row(o)?.b > 0), sevo, smax: scen?.max ?? 0, inherit, seat, rank, budget: (scen?.have ?? PLAN.have) - PLAN.fixed + Math.round(PLAN.uniq * 200 * PLAN.factor), list, war: base.war, keep: q.deck.filter(x => x[1] == '必備').map(x => x[0]), subs: q.deck.filter(x => x[1] == '替換').map(x => x[0]) };
+      const job = { key: `${e.id}${st}`, name: c.name, look: c.look, course: e.course, st, own, ...(opens.size ? { opens: [...opens] } : {}), evos, hold: evos.map(x => x[0]).filter(o => row(o)?.b > 0), sevo, smax: scen?.max ?? 0, inherit, seat, rank, budget: (scen?.have ?? PLAN.have) - PLAN.fixed + Math.round(PLAN.uniq * 200 * PLAN.factor), list, war: base.war, keep: q.deck.filter(x => x[1] == '必備').map(x => x[0]), subs: q.deck.filter(x => x[1] == '替換').map(x => x[0]) };
       out.push({
         ...job, sign: sign([job, all.map(i => skills[i].alternatives), q.must.map(x => x[0]), [...new Set([...fresh, ...base.war, ...job.subs])].map(c => [c, cards[c]])], code), fresh, base, ranks, have,
         fit: war => { const l = lineup(e, st, cards, m.table, row, war); return { l, list: trim(price(l)) }; },
@@ -62,22 +66,42 @@ export async function load() {
 }
 const rows = e => JSON.parse(fs.readFileSync(`data/results/${e.course}.json`, 'utf8'));
 
-export function solve(m, job) {
+/** reuse＝沿用這份舊結果，只補終盤加速度（改了程式、但確定不影響這隻馬時用） */
+export function solve(m, job, reuse) {
   const { Bench, spread, getParser, buildSkillData, conditionsWithActivateCountsAsRandom } = m, parser = getParser(conditionsWithActivateCountsAsRandom), B = new Bench(job.course, job.st, STAT), made = new Map();
   // 每招的發動位置打散成 N 種，順序固定（同一招每次都一樣），比較時只差在多帶哪一招
   const ready = id => {
     if (made.has(id)) return made.get(id);
     let h = [...id].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261); const rnd = () => (h = Math.imul(h ^ h >>> 15, 2246822519) + 0x9e3779b9 >>> 0) / 2 ** 32;
     const order = Array.from({ length: N }, (_, i) => i); for (let i = N - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-    const list = buildSkillData(B.base, B.params, B.course, B.whole, parser, id, 1).filter(x => x.regions[0].start < 9999).map(x => ({ x, r: spread(x.samplePolicy, x.regions) }));
-    made.set(id, { order, list }); return made.get(id);
+    const S = m.skills[id], all = S.alternatives, need = needOf(S), build = use => { if (!use.length) return []; S.alternatives = m.PREPARED[id] ? use : use.map(a => ({ ...a, effects: a.effects.flatMap(f => f.type == 32 ? [1, 2, 3, 4, 5].map(type => ({ ...f, type })) : [f]) })); // 「衝動」本身是全能力提升，拆成五項
+       const l = buildSkillData(B.base, B.params, B.course, B.whole, parser, id, 1).filter(x => x.regions[0].start < 9999).map(x => ({ x, r: spread(x.samplePolicy, x.regions) })); S.alternatives = all; return l; };
+    // plain＝該先發動的那招沒發動時剩下的效果（和遊戲一樣往下找沒有前提的那段）
+    const list = build(all), plain = need.length ? build(all.filter((_, i) => !/is_used_skill_id/.test(S.raw[i].join('&')))) : list;
+    made.set(id, { order, list, plain, need }); return made.get(id);
   };
   const memo = new Map(), at = k => job.seat[(k * 7 + 3) % N * job.seat.length / N | 0], rank = { ...job.rank }, on = (id, k) => !rank[id] || rank[id].includes(at(k));
+  // 這一組技能裡，id 實際會有的效果
+  const live = (id, has) => { const r = ready(id); return r.need.every(n => has.has(n) && ready(n).list.length) ? r.list : r.plain; };
+  // 終盤（跑完 2/3 以後）的加速度：過半的發動位置、效果至少四分之一在終盤才算（和 src/odds.ts 的 late 一樣）
+  const lateOf = (id, has) => Math.max(0, ...live(id, has).map(({ x, r }) => {
+    const a = x.effects.filter(e => e.type == 31 && e.modifier > 0), D = B.course.distance; if (!a.length) return 0;
+    const run = Math.max(...a.map(e => e.baseDuration)) * D / 1000 * 20;
+    return r.filter(p => p.start + run * 0.75 >= D * 2 / 3).length * 2 >= r.length ? Math.round(a.reduce((v, e) => v + e.modifier, 0) * 1000) / 1000 : 0;
+  }));
+  // 每招在這條賽道的終盤加速度，打包排「推薦加速」用
+  const lates = (W, has) => { const l = {}; for (const i of new Set([...job.own, ...job.evos.flatMap(x => x[1]), ...job.sevo.map(x => x[0]), ...W.flatMap(w => w.t.map(x => x.id))])) { const v = lateOf(i, has); if (v) l[i] = v; } return l; };
+  // 買了會開啟別招的（沒買到的也標，方便玩家自己取捨）；只多全能力、那條賽道用不到的不算
+  const opensOf = has => (job.opens ?? []).filter(o => [...has].some(i => { const r = ready(i), s = ({ x }) => JSON.stringify([x.effects, x.regions]); return r.need.includes(o) && ready(o).list.length && r.list.some(y => !r.plain.some(z => s(z) == s(y))); }));
+  if (reuse) {
+    const to = new Map(reuse.evo.map(([i, o]) => [o, i])), has = new Set([...job.own, ...reuse.take.map(t => to.get(t[0]) ?? t[0])]), opens = opensOf(has), { opens: _, ...x } = reuse;
+    return { ...x, sign: job.sign, late: lates(job.fit(reuse.deck).list, has), ...(opens.length ? { opens } : {}) };
+  }
   // step＝2 只跑一半的位置，粗選卡片時用
   const gain = (ids, step = 1) => {
     const key = step + [...ids].sort().join(); if (memo.has(key)) return memo.get(key);
-    let t = 0;
-    for (let k = 0; k < N; k += step) t += B.time0 - B.run(ids.filter(id => on(id, k)).flatMap(id => { const { order, list } = ready(id); return list.map(({ x, r }) => ({ skillId: id, perspective: x.perspective, rarity: x.rarity, extraCondition: x.extraCondition, effects: x.effects.slice(), trigger: r[Math.floor(order[k] * r.length / N)] })); })).time;
+    let t = 0; const has = new Set(ids);
+    for (let k = 0; k < N; k += step) t += B.time0 - B.run(ids.filter(id => on(id, k)).flatMap(id => { const { order } = ready(id); return live(id, has).map(({ x, r }) => ({ skillId: id, perspective: x.perspective, rarity: x.rarity, extraCondition: x.extraCondition, effects: x.effects.slice(), trigger: r[Math.floor(order[k] * r.length / N)] })); })).time;
     const v = t / (N / step) * B.perSec; memo.set(key, v); return v;
   };
   const core = job.own, mine0 = new Map(job.evos.map(([o, opt]) => [o, opt[0]])), ev = i => turn.get(i) ?? mine0.get(i) ?? i, sk = i => i.slice(0, i.length == 9 ? 7 : 5); let turn = new Map();
@@ -98,6 +122,7 @@ export function solve(m, job) {
         for (const x of open.sort((a, b) => b.v - a.v)) { if (best && best.v >= x.v) break; const up = worth(lv.map((n, j) => j == x.i ? x.n : n)) - now, v = up / x.cost; old.set(x.k, v); if (!best || v > best.v) best = { ...x, v, up }; }
         if (!best || best.up < 0.02) return { lv, steps };
         lv[best.i] = best.n; now += best.up; spent += best.cost; steps.push(best);
+        if (job.opens?.some(o => W[best.i].t.some(x => x.id == o))) old.clear();   // 買了「衝動」，靠它的技能會變值錢，要重估
       }
     };
     return { ids, price, climb };
@@ -144,8 +169,9 @@ export function solve(m, job) {
     if (top) { ({ lv } = climb(top.t, full, job.budget)); total = gain(ids(lv)); go = true; }
   }
   const { steps } = climb(zero, lv, Infinity), bought = new Set(lv.flatMap((n, i) => n ? [W[i].t[n - 1].id] : [])), less = (a, b) => total - gain(ids(lv).map(x => x == a ? b : x)), last = W.map((w, i) => { const t = x => gain(ids(lv.map((n, j) => j == i ? x : n))), c = w.t.reduce((a, x) => a + x.cost, 0), up = t(w.t.length) - t(0); return { i, id: w.t.at(-1).id, up, c, v: up / c }; }), r2 = x => Math.round(x * 100) / 100 || 0;
+  const has = new Set(ids(lv)), late = lates(W, has), opens = opensOf(has);
   return {
-    sign: job.sign, name: job.name, look: job.look, total: r2(total - base),
+    sign: job.sign, late, ...(opens.length ? { opens } : {}), name: job.name, look: job.look, total: r2(total - base),
     evo: [...job.evos.map(([o, opt]) => { const i = mine0.get(o); return [i, o, bought.has(o) ? r2(i == o ? less(o, opt[0]) : less(i, o)) : null, false, opt.filter(x => x != i)]; }), ...can.filter(x => turn.has(x[1]) && bought.has(x[1])).map(([i, o]) => [i, o, r2(less(i, o)), true, can.filter(x => !turn.has(x[1]) && bought.has(x[1])).map(x => x[0])])],
     cp: W.flatMap((w, i) => { if (['自帶', '繼承'].includes(w.k)) return []; const t = x => gain(ids(lv.map((n, j) => j == i ? x : n))); return [[w.t[0].id, r2(t(1) - t(0))]]; }),
     take: steps.map(x => [W[x.i].t[x.n - 1].id, x.cost, r2(x.up), W[x.i].k]),

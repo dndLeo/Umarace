@@ -127,7 +127,7 @@ export const plan: Plan = {
 		{ name: '泡泡糖小子', look: 'POPPING!', style: 'senkou', tier: 'A', date: '2026-02-13', own: '先驅拓夢，實現的半途', evo: ['俊傑的餘裕', '初陣花道'], why: '固有：第 1～6 名，中盤後半提速。' },
 		{ name: '北方飛翔', look: 'Looking Fly!', style: 'senkou', tier: 'A', date: '2025-09-21', own: 'Shining Runway', evo: ['內心永遠閃亮！', 'Enjoy the Flight'], why: '固有：第 2～6 名，最終彎道提速。' },
 		{ name: '第一紅寶', look: 'Flowing Blue', style: 'sasi', tier: 'B', need: [760, 845, 45, 150], date: '2025-07-31', own: '蒼炎', evo: ['霹靂閃電', '直至化作灰燼'], why: '固有：第 5～11 名，跑完 45% 後提速。' },
-		{ name: '愛如往昔', look: '緋念誓衣', style: 'sasi', tier: 'B', need: [760, 845, 45, 150], date: '2026-12-27', own: '緋紅百合的激昂', evo: ['赫色胎動', '被喚醒的願望'], why: '固有：終盤彎道提速加加速。' },
+		{ name: '愛如往昔', look: '緋念誓衣', style: 'sasi', tier: 'B', date: '2026-12-27', own: '緋紅百合的激昂', evo: ['赫色胎動', '被喚醒的願望'], why: '固有：終盤彎道提速加加速。' },
 		{ name: '放聲歡呼', look: '微笑哩有我的路！', style: 'sasi', tier: 'B', need: [760, 845, 45, 150], date: '2026-07-12', own: '¡Qué alegría!', evo: ['盡全力上哩！！', '響徹萬哩的歡呼聲'], why: '固有：賽程過半提速。' },
 		{ name: '迷人景致', look: 'Heroína Inocente', style: 'oikomi', tier: 'B', date: '2027-03-19', own: 'To Our Vista', evo: ['第 3 彎道大幅往前（迷人景致進化）', '終盤加速兼往前（迷人景致進化）'], why: '固有：第 5 名以後，賽程過半提速。' },
 		{ name: '杜蘭達爾', look: 'Chevalier fidèle', style: 'oikomi', tier: 'B', date: '2026-01-23', own: 'Lame de vent', evo: ['忠誠的韋蘭迪夫', '吹響角笛的轟雷'], why: '固有：要超車，終盤提速。' },
