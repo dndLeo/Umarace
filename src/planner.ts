@@ -8,7 +8,7 @@ import { place } from './guide';
 import { solve, Job, Needs, Plan, Ware, Build } from './solver';
 
 type Horse = { id: number, date: string, est?: number, own: string, gene: [string, string], apt: string, kit: number[], evo: { [pink: string]: number } };
-type Bag = { roster: { [key: string]: Horse }, cards: { [id: string]: Card }, /** 全部白技、金技（含算不出身距的） */ names: { [id: string]: Pick<Info, 'name' | 'cat' | 'sp'> }, pics: { [id: string]: string }, /** 每招終盤的加速度（固有算全部） */ accel: { [id: string]: number }, /** 回復技、加耐力的技能；info＝身距表沒有的才附 */ tanks: { [id: string]: { info?: Info, place: [string, string, number][][] } } };
+type Bag = { roster: { [key: string]: Horse }, cards: { [id: string]: Card }, /** 全部白技、金技（含算不出身距的） */ names: { [id: string]: Pick<Info, 'name' | 'cat' | 'sp'> }, pics: { [id: string]: string }, /** 每招終盤的加速度（固有算全部）；速度＋加速度的混合技能當速度技能，不列 */ accel: { [id: string]: number }, /** 回復技、加耐力的技能；info＝身距表沒有的才附 */ tanks: { [id: string]: { info?: Info, place: [string, string, number][][] } } };
 /** 清單的一列。白技的○和◎、金技各自有提示等級，所以分開列 */
 type Line = { key: string, ids: string[], kind: 'own' | 'gene' | 'card' | 'extra', from: string[], lv: number, sure: boolean };
 type State = { event: string, style: Style, horse: string, gene: string[], cards: string[], pick: { [k: string]: number }, off: string[], lv: { [key: string]: number }, must: string[], extra: string[], pt: string, sharp: boolean, /** 玩家改過的五圍；沒改的用預設 */ stat: { [k: string]: string }, /** 場地、距離、腳質適性 */ apt: string[] };
@@ -207,7 +207,7 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 		} catch (x) { if (me != run) return; console.error(x); halt(); busy = false; note(); out.innerHTML = '<p class="lead">這次沒有算完，請再按一次確認。</p>'; }
 	}
 	function show(p: Plan, list: (Ware & { line: Line })[], idle: Line[], tank: { spurt: number, left: number, duel: number, lack: number }) {
-		const up = (v: number) => `${v < 0.0005 ? '+0' : v < 0.01 ? '不到 0.01' : '+' + v.toFixed(2)} 身`, kind = (i: string) => { const x = p.turn[i] ?? i, f = table[x]?.eff as string; return ['accel', 'both'].includes(f) ? 'fast' : f == 'heal' || B.tanks[x] && !(val(x) > 0) ? 'heal' : 'slow'; }, part: { [k: string]: string[] } = { fast: [], more: [], slow: [], heal: [] }, late = new Set(p.extra.map(x => x.join())), lv = list.map(() => 0), fixed = { n: 0, pt: 0 };
+		const up = (v: number) => `${v < 0.0005 ? '+0' : v < 0.01 ? '不到 0.01' : '+' + v.toFixed(2)} 身`, kind = (i: string) => { const x = p.turn[i] ?? i, f = table[x]?.eff as string; return f == 'accel' ? 'fast' : f == 'heal' || B.tanks[x] && !(val(x) > 0) ? 'heal' : 'slow'; }, part: { [k: string]: string[] } = { fast: [], more: [], slow: [], heal: [] }, late = new Set(p.extra.map(x => x.join())), lv = list.map(() => 0), fixed = { n: 0, pt: 0 };
 		for (const [i, n, c, v] of p.steps) {
 			// 玩家自己指定必點的不用再推薦，只算進花費和總馬身
 			if (lv[i] < list[i].floor) { fixed.n++; fixed.pt += c; lv[i] = n; continue; }

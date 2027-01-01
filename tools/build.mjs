@@ -32,7 +32,7 @@ const tanks = Object.fromEntries(Object.entries(skills).filter(([, s]) => s.alte
   const raw = s.raw ?? s.alternatives.map(a => [a.precondition, a.condition]), own = infoOf({ [i]: { ...s, raw } }, { [i]: PREPARED[i] ?? { rival: false, premise: false, debuff: false } })[i];
   return [i, { ...(PREPARED[i] ? {} : { info: { ...own, eff: 'heal', ...(owners[i] ? { who: owners[i] } : {}) } }), place: raw.flatMap(([, c]) => c.split('@').map(x => x.split('&').flatMap(t => { const m = /^(distance_type|running_style|ground_type|track_id|course_distance|rotation|is_basis_distance)(==|!=|>=|<=|>|<)(\d+)$/.exec(t); return m ? [[m[1], m[2], +m[3]]] : []; }))) }];
 }));
-const planner = pic => JSON.stringify({ tanks, accel: Object.fromEntries(Object.keys(table).map(i => [i, skills[i].cat == 'unique' || late(i) ? accel(i) : 0]).filter(x => x[1])),
+const planner = pic => JSON.stringify({ tanks, accel: Object.fromEntries(Object.keys(table).map(i => [i, skills[i].cat == 'unique' || table[i].eff == 'accel' && late(i) ? accel(i) : 0]).filter(x => x[1])),
   roster: Object.fromEntries(Object.entries(roster).filter(([k]) => chars[k]).map(([k, v]) => [k, { ...v, kit: chars[k].own, evo: chars[k].evo }])), cards,
   names: Object.fromEntries(Object.entries(skills).filter(([, s]) => ['white', 'gold'].includes(s.cat)).map(([i, s]) => [i, { name: s.name, cat: s.cat, sp: s.sp }])), pics: Object.fromEntries([...thumbs].map(i => [i, pic(i)]))
 });
