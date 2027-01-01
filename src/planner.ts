@@ -8,7 +8,7 @@ import { place } from './guide';
 import { solve, Job, Needs, Plan, Ware, Build } from './solver';
 
 type Horse = { id: number, date: string, est?: number, own: string, gene: [string, string], apt: string, kit: number[], evo: { [pink: string]: number } };
-type Bag = { roster: { [key: string]: Horse }, cards: { [id: string]: Card }, /** 全部白技、金技（含算不出身距的） */ names: { [id: string]: Pick<Info, 'name' | 'cat' | 'sp'> }, pics: { [id: string]: string }, /** 回復技、加耐力的技能；info＝身距表沒有的才附 */ tanks: { [id: string]: { info?: Info, place: [string, string, number][][] } } };
+type Bag = { roster: { [key: string]: Horse }, cards: { [id: string]: Card }, /** 全部白技、金技（含算不出身距的） */ names: { [id: string]: Pick<Info, 'name' | 'cat' | 'sp'> }, pics: { [id: string]: string }, /** 有一段要先發動哪幾招才生效 */ unlock: { [id: string]: string[] }, /** 回復技、加耐力的技能；info＝身距表沒有的才附 */ tanks: { [id: string]: { info?: Info, place: [string, string, number][][] } } };
 /** 清單的一列。白技的○和◎、金技各自有提示等級，所以分開列 */
 type Line = { key: string, ids: string[], kind: 'own' | 'gene' | 'card' | 'extra', from: string[], lv: number, sure: boolean };
 type State = { event: string, style: Style, horse: string, gene: string[], cards: string[], pick: { [k: string]: number }, off: string[], lv: { [key: string]: number }, must: string[], extra: string[], pt: string, sharp: boolean, /** 玩家改過的五圍；沒改的用預設 */ stat: { [k: string]: string }, /** 場地、距離、腳質適性 */ apt: string[] };
@@ -78,9 +78,12 @@ export function plannerView(root: HTMLElement) {
 		const m = new RegExp(`${'速耐力根智'[i]} (\\d+)`).exec(p?.styles[S.style].stats ?? ''); return parseInt(String(own || m?.[1] || STAT[i][2]));  // 「1800＋1 個金回」只取前面的耐力
 	}
 	const statOf = (k: string) => Math.min(2500, Math.max(100, Math.round(+S.stat[k]) || goal(k)));
+	/** 本身不會變快，但這隻馬的固有或進化技要先發動它才有完整效果（愛如往昔的「衝動」） */
+	const openers = () => { const h = B.roster[S.horse]; return h ? [h.own, ...Object.keys(h.evo)].flatMap(i => B.unlock[i] ?? []) : []; }, opener = (id: string) => openers().includes(id);
 	/** 這招在這場算不算得出效果；回傳空字串＝算得出 */
 	function why(id: string): string {
 		const s = table[id], e = ev();
+		if (opener(id)) return '';
 		if (!s) return '算不出身距';
 		if (s.hurts && e.plan?.noDebuff) return '這場禁止降速技';
 		if (s.cat == 'debuff') return '降速技，算不出自己快幾身';
@@ -181,7 +184,7 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 		}
 		const sc = scen(), evos = [...new Set(Object.values(h.evo))].map(o => [String(o), pinks(String(o)).sort((a, b) => val(b) - val(a))] as [string, string[]]).filter(x => x[1].length), sevo = (sc?.evo ?? []).filter(x => !why(x[0])).map(x => [x[0], x[1]] as [string, string]);
 		const own = why(h.own) ? [] : [h.own], ids = [...new Set([...own, ...list.flatMap(w => w.t.map(t => t.id)), ...evos.flatMap(x => x[1]), ...sevo.map(x => x[0])])].filter(i => !why(i)), [a, b] = seats(e, S.style), seat = Array.from({ length: b - a + 1 }, (_, i) => a + i);
-		const rank = Object.fromEntries(ids.map(i => [i, seat.filter(p => passes(table[i], e, p))] as const).filter(x => x[1].length < seat.length));
+		const rank = Object.fromEntries(ids.map(i => [i, table[i] ? seat.filter(p => passes(table[i], e, p)) : seat] as const).filter(x => x[1].length < seat.length));
 		const build = { ...Object.fromEntries(STAT.map(([k]) => [k, statOf(k)])), apt: S.apt } as Build, job: Job = { course: e.course, style: S.style, build, runners: runners(e), own, seat, rank, list: list.map(({ t, floor }) => ({ t, floor })), live: ids, evos, sevo, accel: { of: {}, own: 0, ...want(), mine: list.flatMap((w, i) => w.line.kind == 'own' ? [i] : []) }, smax: sc?.max ?? 0, budget: +S.pt };
 		return { job, list, idle };
 	}
@@ -192,6 +195,8 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 		try {
 			const c = await hire(); if (me != run) return;
 			const { list: _, live: ids, evos: _e, sevo: _s, budget: _b, smax: _m, accel: _a, ...setup } = job, { needs, late }: { needs: Needs, late: { [id: string]: number } } = (await Promise.all(Array.from({ length: c.n }, (_, i) => c.ask(i, { job: setup, ids }))))[0];
+			// 沒拿到要先發動的那招，那段加速就不會出現，不能算進建議量
+			for (const i in late) if ((B.unlock[i] ?? []).some(u => !list.some(w => w.t.some(t => t.id == u)))) delete late[i];
 			job.accel = { ...job.accel!, of: late, own: sum(job.own.map(i => late[i] ?? 0)) };
 			// 一批組合平均分給每個 Worker；誰先做完誰接下一份
 			// 照抽樣分組，不照技能組合分：每個 Worker 固定先算自己那幾組，跑過的比賽才重複用得到；先算完的幫忙算別人的
@@ -214,7 +219,7 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 			if (lv[i] < list[i].floor) { fixed.n++; fixed.pt += c; lv[i] = n; continue; }
 			const w = list[i], top = w.t[n - 1].id, to = part[over.has(`${i},${n}`) ? 'more' : kind(top)], src = w.line.kind == 'own' ? '自帶' : w.line.kind == 'gene' ? '繼承' : w.line.kind == 'extra' ? '因子' : '';
 			// 白技、金技分開列，身距寫在最後點的那一招
-			w.t.slice(lv[i], n).forEach((t, k, all) => to.push(`<li class="k-${cat(t.id)}">${esc(nameOf(t.id))}${p.turn[t.id] ? `<small>（進化成 ${esc(nameOf(p.turn[t.id]))}）</small>` : ''}${src ? `<small>（${src}）</small>` : ''}<span class="ac">${num(t.cost)} PT${k == all.length - 1 ? `<b>${table[t.id] && !why(p.turn[t.id] ?? t.id) ? up(v) : '不計身距'}</b>` : ''}</span></li>`));
+			w.t.slice(lv[i], n).forEach((t, k, all) => to.push(`<li class="k-${cat(t.id)}">${esc(nameOf(t.id))}${p.turn[t.id] ? `<small>（進化成 ${esc(nameOf(p.turn[t.id]))}）</small>` : ''}${src ? `<small>（${src}）</small>` : ''}${opener(t.id) ? '<small>（固有、進化技要先發動它）</small>' : ''}<span class="ac">${num(t.cost)} PT${k == all.length - 1 ? `<b>${(table[t.id] || opener(t.id)) && !why(p.turn[t.id] ?? t.id) ? up(v) : '不計身距'}</b>` : ''}</span></li>`));
 			lv[i] = n;
 		}
 		const block = (name: string, l: string[]) => l.length ? `<h3>${name}</h3><ul class="sk">${l.join('')}</ul>` : '', left = +S.pt - p.spent;
