@@ -31,10 +31,12 @@ def fetch():
     (C / 'have.json').write_text(json.dumps(old), 'utf-8'); print('更新', '、'.join(n) or '沒有新資料')
 
 def ours():
-    """src/events/index.ts 裡的場次：{id: 台服預估開始日}"""
+    """src/events/index.ts 裡的場次：{id: 台服開始日}，data/schedule.json 有正式日期就用正式的"""
     t = (ROOT / 'src/events/index.ts').read_text('utf-8'); out = {}
     for k, no, args in re.findall(r"^\t(cm|loh)\((\d+), (.*)\)", t, re.M):
         y, m, d = re.search(r"'(20\d\d)/(\d+)/(\d+)'", args).groups(); out[k + no] = f'{y}-{int(m):02}-{int(d):02}'
+    for k, v in json.loads((ROOT / 'data/schedule.json').read_text('utf-8')).items():
+        y, m, d = v['run'][0].split()[0].split('/'); out[k] = f'{y}-{int(m):02}-{int(d):02}'
     return out
 
 def event(only=None):
@@ -119,14 +121,13 @@ def chars():
     """角色衣裝自帶的技能：{「名字|衣裝」: {own: [初始＋覺醒技能], evo: {進化技能: 原本的金技}, grow: 速耐力根智的成長率%}}，只收台服有譯名的"""
     s = usable(); g = load('skills'); out = {}
     for x in load('character-cards'):
-        i = x['card_id']; look = x.get('title_tw') or SOON_LOOKS.get(i)
-        if not x.get('name_tw') or not look: continue
+        i = x['card_id']; look = x.get('title_tw') or SOON_LOOKS.get(i) or x['title']; name = x.get('name_tw') or x['name_jp']  # 台服沒名稱的用日文名、英文衣裝名
         own = [k for k in dict.fromkeys((x.get('skills_innate') or []) + (x.get('skills_awakening') or [])) if str(k) in s]
-        out[f"{x['name_tw']}|{look.strip('[]')}"] = {'own': own, 'evo': {k['id']: k['pre_evo']['old'] for k in g if (k.get('pre_evo') or {}).get('card_id') == i and str(k['id']) in s}, 'grow': x['stat_bonus']}
+        out[f"{name}|{look.strip('[]')}"] = {'own': own, 'evo': {k['id']: k['pre_evo']['old'] for k in g if (k.get('pre_evo') or {}).get('card_id') == i and str(k['id']) in s}, 'grow': x['stat_bonus']}
     (ROOT / 'data/chars.json').write_text('{\n' + ',\n'.join(f'{json.dumps(k, ensure_ascii=False)}:' + json.dumps(v, separators=(',', ':')) for k, v in out.items()) + '\n}\n', 'utf-8')
     print('角色衣裝', len(out), '個')
     # 固有（含繼承版、繼承進化）是哪匹馬自帶的：{技能: 馬名}
-    who = {k: x['name_tw'] for x in load('character-cards') if x.get('name_tw') for k in x.get('skills_unique') or []}
+    who = {k: x.get('name_tw') or x['name_jp'] for x in load('character-cards') for k in x.get('skills_unique') or []}
     for k in g:
         if k['id'] in who and k.get('gene_version'): who[k['gene_version']['id']] = who[k['id']]
     who = {str(k): v for k, v in who.items() if str(k) in s}
@@ -163,14 +164,16 @@ SOON_LOOKS = {111401: 'Heroína Inocente', 100603: 'Cinderella Gray'}
 
 # 台服還沒有名稱、但攻略要先用到的卡：{卡片ID: 顯示名稱}
 SOON_CARDS = {30276: '保科健子'}
+# 日服到台服大約差幾天，沒有卡池預估的卡用這個推
+LAG = 485
 
 def cards():
     """台服已上線或已有預估日期的 SSR、SR：名稱、種類、上線日、滿凸數值、事件技能、提示技能（只留台服已實裝的）。pick＝事件技能裡只能選一邊的；lv＝事件給的提示級數（1 級不列）"""
     s = usable(); two, lv = choices(); ban = {b['support_id']: b for b in load('gacha/support_banners')}; out = {}; g = {str(x['id']): x for x in load('skills')}
     for x in load('support-cards'):
         tw = (ban.get(x['support_id']) or {}).get('banners', {}).get('zh_tw') or []
-        d = x.get('release_zh_tw') or (day(min(b['start'] for b in tw)) if tw else None)
-        name = x.get('name_tw') or SOON_CARDS.get(x['support_id'])
+        d = x.get('release_zh_tw') or (day(min(b['start'] for b in tw)) if tw else (D.date.fromisoformat(x['release']) + D.timedelta(LAG)).isoformat() if x['release'] > '2025-10-29' else None)
+        name = x.get('name_tw') or SOON_CARDS.get(x['support_id']) or x['name_jp']  # 台服還沒名稱的用日文名
         if x['rarity'] < 2 or not d or not name: continue
         ok = lambda ids: [i for i in ids or [] if str(i) in s]
         c = out[x['support_id']] = {'name': name, 'type': x['type'], 'rare': x['rarity'], 'date': d, 'v': stats(x), 'event': ok(x.get('event_skills')), 'hint': ok((x.get('hints') or {}).get('hint_skills'))}

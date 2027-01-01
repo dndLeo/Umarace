@@ -1,7 +1,7 @@
 // 賽事攻略分頁：有人工攻略的照寫好的內容排，沒有的用試算結果自動列
 import { courses, info, load, Row, Info } from '@source';
 import { VENUE } from './text';
-import { EVENTS, Event, Style, Pick } from './events';
+import { EVENTS, Event, Style, Pick, live, next } from './events';
 import decks from 'virtual:decks';
 import type { CardRow } from 'virtual:order';
 import order from 'virtual:order';
@@ -25,6 +25,11 @@ const TYPES = ['速', '耐', '力', '根', '智', '友人', '團隊'], TYPE_NAME
 const cardRow = (list: (readonly [id: number, name: string, type: string, now?: boolean])[]) => `<ul class="cd">${[...list].sort((a, b) => TYPES.indexOf(a[2]) - TYPES.indexOf(b[2])).map(([c, n, t, now]) => { const k = TYPES.indexOf(t); return `<li${now ? ' class="new"' : ''}><span class="im">${cardImg(c)}<b class="ty${k}">${TYPE_NAME[k]}</b>${now ? '<em>換上</em>' : ''}</span>${n}</li>`; }).join('')}</ul>`;
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 
+const when = (e: Event) => {
+	if (!e.days) return `預估 ${e.est} 前後，以遊戲公告為準`;
+	const { run, pick } = e.days, year = run[0].slice(0, 5), cut = (s: string) => s.startsWith(year) ? s.slice(5) : s, span = ([a, b]: [string, string]) => `${a} ${b ? '～ ' + cut(b) : '起'}`;
+	return span(run) + (pick ? `（${e.kind == 'cm' ? '選擇聯盟' : '編組隊伍'} ${span([cut(pick[0]), pick[1]])}）` : '');
+};
 export const place = (c: any) => `${VENUE[c.raceTrackId]} ${c.surface == 1 ? '草地' : '沙地'} ${c.distance}m${['', '', '・內', '・外', '・外→內'][c.course]}`;
 const cornerNo = (c: any, i: number) => (i - c.corners.length % 4 + 8) % 4 + 1;
 
@@ -83,7 +88,7 @@ export function find(skills: {[id: string]: Info}, name: string, cats: string[])
 }
 
 export function guideView(root: HTMLElement) {
-	const S = { id: 'cm40', style: 'sasi' as Style, char: 0 };
+	const S = { id: next().id, style: next().plan?.best ?? 'sasi' as Style, char: 0 };
 	let skills: {[id: string]: Info} | null = null, rows: Map<string, Row> | null = null, rowsKey = '', failed = false;
 	const ev = () => EVENTS.find(e => e.id == S.id)!;
 
@@ -256,9 +261,9 @@ ${d.none.length ? `<p class="sub">也有用，但沒有支援卡給：${d.none.j
 		const trap = (p?.trap ?? []).flatMap(t => typeof t == 'string' ? [t] : t[0].includes(S.style) ? [t[1]] : []);
 		const title = (x: Event) => `第${x.no}屆${x.name ? ' ' + x.name : ''}`;
 		root.innerHTML = `<h1>賽事攻略</h1>
-<div class="pick"><span id="pick">場次（★＝有完整攻略）</span><details class="drop"><summary aria-labelledby="pick event"><span id="event"><b>${SHORT[e.kind]} ${title(e)}</b><i>${place(c)}</i></span></summary><div>${(['cm', 'loh'] as const).map(k => `<h4>${KIND[k]}</h4>${EVENTS.filter(x => x.kind == k).map(x => `<button type="button" data-event="${x.id}"${x.id == S.id ? ' aria-current="true"' : ''}><b>${x.plan ? '★ ' : ''}${title(x)}</b><i>${place(courses[x.course])}</i></button>`).join('')}`).join('')}</div></details></div>
+<div class="pick"><span id="pick">場次（★＝有完整攻略）</span><details class="drop"><summary aria-labelledby="pick event"><span id="event"><b>${SHORT[e.kind]} ${title(e)}</b><i>${place(c)}</i></span></summary><div>${(['cm', 'loh'] as const).map(k => `<h4>${KIND[k]}</h4>${live().filter(x => x.kind == k).map(x => `<button type="button" data-event="${x.id}"${x.id == S.id ? ' aria-current="true"' : ''}><b>${x.plan ? '★ ' : ''}${title(x)}</b><i>${place(courses[x.course])}</i></button>`).join('')}`).join('')}</div></details></div>
 <h2>${title(e)}　${place(c)}</h2>
-${dl([['台服日期', `預估 ${e.est} 前後，以遊戲公告為準`], ['環境', [['', '順', '逆', '', '直'][c.turn], ['季節隨機', '春', '夏', '秋', '冬'][e.season], ['天候隨機', '晴', '陰', '雨', '雪'][e.weather], ['場地隨機', '良', '稍差', '差', '極差'][e.ground]].join(' ')],
+${dl([['台服日期', when(e)], ['環境', [['', '順', '逆', '', '直'][c.turn], ['季節隨機', '春', '夏', '秋', '冬'][e.season], ['天候隨機', '晴', '陰', '雨', '雪'][e.weather], ['場地隨機', '良', '稍差', '差', '極差'][e.ground]].join(' ')],
 			...(c.courseSetStatus.length ? [['賽場加成', c.courseSetStatus.map((s: number) => ['', '速度', '耐力', '力量', '意志力', '智力'][s]).join('、')] as [string, string]] : [])])}
 ${c.jpOnly ? '<p class="sub">這個賽場台服還沒開放，用的是日服資料。</p>' : ''}
 ${e.ground > 1 ? '<p class="sub">這場不是良場地，下面的身距仍以良場地試算，實際會有些出入，耐力也要多準備。</p>' : ''}
@@ -275,8 +280,8 @@ ${p ? `${(p.tables ?? []).filter(t => t.title != STAMINA).map(t => `<h2>${t.titl
 <footer><details><summary>資料來源</summary><p>${(p ? p.sources : [['GameTora 賽事資料', `https://gametora.com/zh-tw/umamusume/events/${e.kind == 'cm' ? 'champions-meeting?cm=' : 'league-of-heroes?loh='}${e.no}`]]).map(([t, u]) => `<a href="${u}">${t}</a>`).join('、')}</p></details></footer>`;
 	}
 	const go = () => { fetchRows(); draw(); try { history.replaceState(null, '', '#' + S.id); } catch {} };
-	// 有人工攻略的場次先開最推薦的腳質
-	const open = (id: string) => { const e = EVENTS.find(x => x.id == id); if (e) { S.id = id; S.char = 0; if (e.plan) S.style = e.plan.best; } };
+	// 有人工攻略的場次先開最推薦的腳質；已經結束的場次（舊書籤、上次停的那場）改開下一場
+	const open = (id: string) => { const e = live().find(x => x.id == id) ?? next(); if (e) { S.id = e.id; S.char = 0; if (e.plan) S.style = e.plan.best; } };
 	root.addEventListener('click', x => {
 		const b = (x.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return;
 		const d = b.dataset;

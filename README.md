@@ -44,4 +44,5 @@
 ## 新增或更新賽事
 - 場次清單在 `src/events/index.ts`，格式在 `src/events/types.ts`，攻略內容在 `src/events/{場次}.ts`。沒有攻略檔的場次會依賽道形狀和試算自動列技能，並標示尚未人工整理。
 - 已有完整攻略：CM40、CM41、LoH13。支援卡、PT、種馬卡、耐力試算目前只有 CM40 有。
-- 台服日期是 GameTora 預估，公告後要更新。
+- 台服日期預設是 GameTora 預估；遊戲公告的正式日程寫在 `data/schedule.json`，有寫就以它為準。結束日的隔天 0 點（台灣時間）起，那一場會從場次選單移除，攻略檔和試算資料都保留。
+- GitHub 每天換日後跑 `.github/workflows/schedule.yml`：`tools/schedule.mjs` 到台服官網找正式日期，有新的就由 `tools/notify.mjs` 開分支和 issue，合併後才上線。官網讀不到時工作會失敗，網站照舊。

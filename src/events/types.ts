@@ -19,7 +19,9 @@ export type Plan = {
 	accels: { [k in Style]: number[] },
 	chars: Char[], stats: [string, string][], tables?: Table[], team: string[], trap: Trap[], sources: [string, string][]
 };
-export type Event = { id: string, kind: 'cm' | 'loh', no: number, name: string, course: number, season: number, weather: number, ground: number, est: string, jp: string, plan?: Plan };
+export type Event = { id: string, kind: 'cm' | 'loh', no: number, name: string, course: number, season: number, weather: number, ground: number, est: string, jp: string, plan?: Plan, /** 遊戲公告的正式日程（data/schedule.json），有就不標預估 */ days?: Days };
+/** 正式日程，台灣時間。run＝活動舉辦、pick＝選擇聯盟或編組隊伍，各是 [開始, 結束]；還沒公布的結束時間是空字串 */
+export type Days = { run: [string, string], pick?: [string, string], from: string };
 
 export const GT = (kind: string, no: number): [string, string] => ['GameTora 賽場條件與台服預估日期', `https://gametora.com/zh-tw/umamusume/events/${kind == 'cm' ? 'champions-meeting?cm=' : 'league-of-heroes?loh='}${no}`];
 export const KG = (name: string, id: string): [string, string] => ['kamigame ' + name, `https://kamigame.jp/umamusume/page/${id}.html`];
