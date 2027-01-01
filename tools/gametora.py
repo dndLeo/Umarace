@@ -79,7 +79,7 @@ def char(ev, names):
             print(f"{x['name_jp']} → {x.get('name_tw') or '無台服名'} {x.get('title_tw') or x.get('title_jp') or x.get('title') or ''}｜{x['card_id']}｜{when(x, b, 'card_id', ev)}｜{'、'.join(filter(None, sk))}")
 
 def card(ev, names):
-    T = {'speed': '速', 'stamina': '耐', 'power': '力', 'guts': '意', 'intelligence': '智', 'friend': '友人', 'group': '團隊'}; b = load('gacha/support_banners')
+    T = {'speed': '速', 'stamina': '耐', 'power': '力', 'guts': '根', 'intelligence': '智', 'friend': '友人', 'group': '團隊'}; b = load('gacha/support_banners')
     for q in names:
         hit = [x for x in load('support-cards') if x['rarity'] == 3 and q in (x['name_jp'], x.get('name_tw'))]
         if not hit: print(q, '→ 沒有 SSR 或查不到')
@@ -115,7 +115,7 @@ def evo():
     print('進化條件', len(out), '個')
 
 def chars():
-    """角色衣裝自帶的技能：{「名字|衣裝」: {own: [初始＋覺醒技能], evo: {進化技能: 原本的金技}, grow: 速耐力意智的成長率%}}，只收台服有譯名的"""
+    """角色衣裝自帶的技能：{「名字|衣裝」: {own: [初始＋覺醒技能], evo: {進化技能: 原本的金技}, grow: 速耐力根智的成長率%}}，只收台服有譯名的"""
     s = usable(); g = load('skills'); out = {}
     for x in load('character-cards'):
         if not x.get('name_tw') or not x.get('title_tw'): continue

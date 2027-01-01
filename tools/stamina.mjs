@@ -1,4 +1,4 @@
-// 算一場要多少耐力、追比和全速衝刺差幾身。用法：node tools/stamina.mjs <場次> [速 力 意 智]
+// 算一場要多少耐力、追比和全速衝刺差幾身。用法：node tools/stamina.mjs <場次> [速 力 根 智]
 // 技能用攻略裡的戰馬卡組（styles[腳質].deck，不含「替換」），假設全部發動；卡組給的回復技也照實際回復量算
 import { build } from 'esbuild'; import fs from 'node:fs';
 await build({ stdin: { contents: `export { Bench, STYLES, PREPARED, spread } from './src/core'; export { GameHpPolicy, NoopHpPolicy } from './engine/HpPolicy'; export { RaceSolver } from './engine/RaceSolver'; export { Region } from './engine/Region'; export { getParser } from './engine/ConditionParser'; export { buildBaseStats, buildAdjustedStats, buildSkillData, conditionsWithActivateCountsAsRandom, Perspective } from './engine/RaceSolverBuilder'; export * from './src/skillinfo'; export { wisCoef } from './src/wis'; export { pool, gainOf, settleWar, wants } from './src/deck'; export { EVENTS } from './src/events'; export { default as skills } from './data/skills.json'; export { default as cards } from './data/cards.json';`, resolveDir: '.' }, bundle: true, format: 'esm', outfile: `node_modules/.cache/stamina-${process.pid}.mjs`, logLevel: 'error' });
@@ -55,7 +55,7 @@ function race(st, o) {
 const gap = (a, b) => (a.t - b.t) * a.spurt / 2.5, rich = 3000;
 const need = (st, o, ok) => { for (let x = 200; x <= 2600; x += 20) if (ok(race(st, { ...o, stamina: x }))) return x; return '>2600'; };
 const run = r => r.full && r.left > 0, duel = r => run(r) && r.duelHp >= 0.15 && r.left >= 0.05;
-console.log(`${e.id} 賽道 ${e.course}　速${speed} 力${power} 意${guts} 智${wisdom}　距離 S、絕好調、下坡省體力不算`);
+console.log(`${e.id} 賽道 ${e.course}　速${speed} 力${power} 根${guts} 智${wisdom}　距離 S、絕好調、下坡省體力不算`);
 for (const st of Object.keys(NAME)) {
   race(st, { stamina: rich });
   console.log(`${NAME[st]} 金技：${pools[st].filter(id => skills[id].cat == 'gold').map(id => skills[id].name + (healOf(id) ? `（回 ${healOf(id)}%）` : '')).join('、')}｜白色回復：${heals(st).map(id => `${skills[id].name} ${healOf(id)}%`).join('、') || '無'}`);
@@ -63,7 +63,7 @@ for (const st of Object.keys(NAME)) {
   console.log(`${NAME[st]}（${race(st, { stamina: rich }).n} 招）需要耐力，只靠卡組/再加白色回復/再加一個純回復金技：跑得完 ${row(A, run)}｜追比全程 ${row({ ...A, duel: true }, duel)}｜暴衝5秒＋中兩個金降體力，跑得完 ${row(B, run)}｜同前追比全程 ${row({ ...B, duel: true }, duel)}`);
   console.log(`  不進溫存 ${row(A, r => r.full && r.left > 0.04)}｜全速衝刺跑得完 ${row({ ...A, zenkai: true }, run)}、加追比 ${row({ ...A, zenkai: true, duel: true }, duel)}`);
   const R = o => race(st, { stamina: rich, ...o }), n = R({}), d = g => R({ duel: true, guts: g });
-  console.log(`  追比幾身 ${[600, 900, 1200, 1400, 1600].map(g => `意${g} ${gap(R({ guts: g }), d(g)).toFixed(2)}`).join('、')}｜追比中 意1200→1400 ${gap(d(1200), d(1400)).toFixed(2)}、沒追比 ${gap(R({ guts: 1200 }), R({ guts: 1400 })).toFixed(2)}｜力1500→1700 ${gap(R({ power: 1500, duel: true }), R({ power: 1700, duel: true })).toFixed(2)}｜速1650→1850 ${gap(R({ speed: 1650, duel: true }), R({ speed: 1850, duel: true })).toFixed(2)}｜全速衝刺 ${gap(n, R({ zenkai: true })).toFixed(2)}（${R({ zenkai: true }).hit?.toFixed(0)}m 起）`);
+  console.log(`  追比幾身 ${[600, 900, 1200, 1400, 1600].map(g => `根${g} ${gap(R({ guts: g }), d(g)).toFixed(2)}`).join('、')}｜追比中 根1200→1400 ${gap(d(1200), d(1400)).toFixed(2)}、沒追比 ${gap(R({ guts: 1200 }), R({ guts: 1400 })).toFixed(2)}｜力1500→1700 ${gap(R({ power: 1500, duel: true }), R({ power: 1700, duel: true })).toFixed(2)}｜速1650→1850 ${gap(R({ speed: 1650, duel: true }), R({ speed: 1850, duel: true })).toFixed(2)}｜全速衝刺 ${gap(n, R({ zenkai: true })).toFixed(2)}（${R({ zenkai: true }).hit?.toFixed(0)}m 起）`);
 }
 // 追比時一個回復技抵多少耐力：白回 1.5%、金回 5.5%，都在中途發動
 const trade = (st, who) => {

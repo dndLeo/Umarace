@@ -6,7 +6,7 @@ export type Card = { name: string, type: string, rare: number, date: string, v: 
 export type Cards = { [id: string]: Card };
 type Skills = { [id: string]: Info };
 export type Got = { id: string, b: number, pt: number, sure: boolean, from: number[] };
-export const TYPE: { [k: string]: string } = { speed: '速', stamina: '耐', power: '力', guts: '意', intelligence: '智', friend: '友人', group: '團隊' };
+export const TYPE: { [k: string]: string } = { speed: '速', stamina: '耐', power: '力', guts: '根', intelligence: '智', friend: '友人', group: '團隊' };
 /** 提示 Lv3 打 7 折、Lv5 打 6 折 */
 export const OFF = [0.7, 0.6];
 

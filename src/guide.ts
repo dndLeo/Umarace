@@ -20,7 +20,7 @@ const plainText = (s: string) => s.replace(/<[^>]+>/g, '');
 /** 這張表放在每隻馬的區域，不放頁尾 */
 const STAMINA = '耐力要多少';
 const cardImg = (c: number) => icons[c] ? `<img class="card" src="${icons[c]}" alt="" width="56" height="56" loading="lazy">` : '';
-const TYPES = ['速', '耐', '力', '意', '智', '友人', '團隊'], TYPE_NAME = ['速度', '耐力', '力量', '意志', '智力', '友人', '團隊'];
+const TYPES = ['速', '耐', '力', '根', '智', '友人', '團隊'], TYPE_NAME = ['速度', '耐力', '力量', '意志', '智力', '友人', '團隊'];
 /** 一副卡排成一列：大圖、左下角類型、名字在下面。new＝這隻馬換上的卡 */
 const cardRow = (list: (readonly [id: number, name: string, type: string, now?: boolean])[]) => `<ul class="cd">${[...list].sort((a, b) => TYPES.indexOf(a[2]) - TYPES.indexOf(b[2])).map(([c, n, t, now]) => { const k = TYPES.indexOf(t); return `<li${now ? ' class="new"' : ''}><span class="im">${cardImg(c)}<b class="ty${k}">${TYPE_NAME[k]}</b>${now ? '<em>換上</em>' : ''}</span>${n}</li>`; }).join('')}</ul>`;
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -162,7 +162,7 @@ export function guideView(root: HTMLElement) {
 	function islandHtml(x: (typeof order)[string][number]) {
 		if (!x.deck.some(c => c[1] == '塔可拜茵')) return '';
 		const { steps, final, alt } = island(x.deck.map(c => c[2]), x.grow);
-		return `<h4>無人島建築順序</h4><table class="info"><thead><tr><th scope="col" style="width:34%">第幾次</th><th scope="col">蓋什麼</th></tr></thead><tbody>${steps.map((s, i) => `<tr><th scope="row">第 ${i + 1} 次（${SLOTS[i]} 格）</th><td>${s.map(([t, lv]) => `${t}\u00a0${lv}`).join('、')}</td></tr>`).join('')}</tbody></table><p class="sub">數字是這次要蓋到的等級，Lv3 起都選「本能」路線。蓋完速耐力意智海是 ${final}。格數以塔可拜茵 3 凸以上計算。</p><p class="sub"><b>想多拿支援卡的技能提示（學技能會打折）：</b>第 5 次的「${alt[0]} 5」改蓋「海之家 2」，蓋完是 ${alt[1]}。提示發生率加成從 100% 變 200%，支援卡也更常出現；代價是島訓練的技能 PT 加成少 1。一般照上表蓋就好。</p>`;
+		return `<h4>無人島建築順序</h4><table class="info"><thead><tr><th scope="col" style="width:34%">第幾次</th><th scope="col">蓋什麼</th></tr></thead><tbody>${steps.map((s, i) => `<tr><th scope="row">第 ${i + 1} 次（${SLOTS[i]} 格）</th><td>${s.map(([t, lv]) => `${t}\u00a0${lv}`).join('、')}</td></tr>`).join('')}</tbody></table><p class="sub">數字是這次要蓋到的等級，Lv3 起都選「本能」路線。蓋完速耐力根智海是 ${final}。格數以塔可拜茵 3 凸以上計算。</p><p class="sub"><b>想多拿支援卡的技能提示（學技能會打折）：</b>第 5 次的「${alt[0]} 5」改蓋「海之家 2」，蓋完是 ${alt[1]}。提示發生率加成從 100% 變 200%，支援卡也更常出現；代價是島訓練的技能 PT 加成少 1。一般照上表蓋就好。</p>`;
 	}
 	/** 溫泉鄉挖掘順序：照這隻馬的六張卡和賽程距離排 */
 	function onsenHtml(x: (typeof order)[string][number]) {
