@@ -15,6 +15,8 @@ type State = { event: string, style: Style, horse: string, gene: string[], cards
 
 const STYLES: [Style, string, string][] = [['nige', '逃', '領頭'], ['senkou', '先', '前列'], ['sasi', '差', '居中'], ['oikomi', '追', '後追']];
 const SLOT = ['父母 1', '祖父母', '祖父母', '父母 2', '祖父母', '祖父母'], KINDS = ['speed', 'stamina', 'power', 'guts', 'intelligence', 'friend', 'group'];
+/** 卡圖上的類型標籤，寫法和賽事攻略相同 */
+const BADGE = ['速度', '耐力', '力量', '意志', '智力', '友人', '團隊'];
 const GROUP = { own: '自帶技能', gene: '繼承固有', card: '支援卡的技能', extra: '自己加的技能（因子、劇本）' };
 /** 提示 Lv0～5 的折扣；有切者再少一成 */
 const OFF = [0, 10, 20, 30, 35, 40];
@@ -43,12 +45,13 @@ export function plannerView(root: HTMLElement) {
 	}).catch(fail);
 	function fail(e: any) { console.error(e); root.innerHTML = '<p class="sub">資料讀取失敗，請重新整理頁面</p>'; }
 
+	const step = (n: number, name: string, more = '') => `<div class="st"><i>${n}</i><h2>${name}</h2>${more}</div>`;
 	// ---- 固定的骨架，之後只換各區的內容 ----
 	function frame() {
 		root.innerHTML = `<h1>技能配置推薦</h1>
-<section class="picks one"><label>比賽<select id="p-event">${(['cm', 'loh'] as const).map(k => `<optgroup label="${k == 'cm' ? '冠軍聯賽 CM' : '群英聯賽 LoH'}">${live().filter(e => e.kind == k).map(e => `<option value="${e.id}"${e.id == S.event ? ' selected' : ''}>${k == 'cm' ? 'CM' : 'LoH'} 第${e.no}屆　${place(courses[e.course])}</option>`).join('')}</optgroup>`).join('')}</select></label></section>
-<section id="p-team"></section><section id="p-list"></section>
-<section id="p-go"><h2>技能點數</h2><div class="go"><label>剩餘 PT<input id="p-pt" type="number" inputmode="numeric" min="1" max="30000" step="1" placeholder="例如 7000" value="${esc(S.pt)}"></label><label class="tick"><input id="p-sharp" type="checkbox"${S.sharp ? ' checked' : ''}>有「切者」</label><button type="button" id="p-ok" class="main">確認，推薦點法</button></div><p id="p-note" class="sub" role="status"></p></section>
+<section class="box">${step(1, '比賽')}<select id="p-event" aria-label="比賽">${(['cm', 'loh'] as const).map(k => `<optgroup label="${k == 'cm' ? '冠軍聯賽 CM' : '群英聯賽 LoH'}">${live().filter(e => e.kind == k).map(e => `<option value="${e.id}"${e.id == S.event ? ' selected' : ''}>${k == 'cm' ? 'CM' : 'LoH'} 第${e.no}屆　${place(courses[e.course])}</option>`).join('')}</optgroup>`).join('')}</select></section>
+<section id="p-team"></section><section id="p-list" class="box"></section>
+<section id="p-go" class="box"><div class="go"><label>剩餘 PT<input id="p-pt" type="number" inputmode="numeric" min="1" max="30000" step="1" placeholder="例如 7000" value="${esc(S.pt)}"></label><label class="tick"><input id="p-sharp" type="checkbox"${S.sharp ? ' checked' : ''}>有切者</label><button type="button" id="p-ok" class="main">確認</button></div><p id="p-note" class="sub" role="status"></p></section>
 <section id="p-out" aria-live="polite"></section>
 <footer><p>推薦的是<b>期望身距</b>最高的點法：整套技能一起跑 40 次，每次照機率決定技能有沒有發動（智力發動率、常跑的名次、閘位、人氣、要先發動幾個技能），再把快幾身平均。被擋住、超越對手這類算不出機率的條件假設成立。</p><p>試算用速 1850／耐 1400／力 1700／根 1600／智 1300，適性全 A、絕好調，耐力視為足夠。回復技、降速技算不出自己快幾身，需要就按「必點」，會先扣掉它的 PT。自帶金技的進化條件當作都達成。</p></footer>
 <dialog id="p-box"></dialog>`;
@@ -77,13 +80,14 @@ export function plannerView(root: HTMLElement) {
 
 	// ---- 戰馬、繼承、支援卡 ----
 	const pic = (id: number | string, name: string) => B.pics[id] ? `<img src="${B.pics[id]}" alt="" width="64" height="64" loading="lazy">` : `<span class="nopic">${esc(name[0] ?? '＋')}</span>`;
-	const slot = (kind: string, i: number, head: string, id: number | string, name: string, more: string) => `<button type="button" class="slot${name ? '' : ' empty'}" data-open="${kind}" data-i="${i}">${head ? `<small>${head}</small>` : ''}${name ? pic(id, name) : '<span class="nopic">＋</span>'}<b>${esc(name || '選擇')}</b>${more ? `<small>${esc(more)}</small>` : ''}</button>`;
+	const slot = (kind: string, i: number, head: string, id: number | string, name: string, more: string, tag = '') => `<button type="button" class="slot${name ? '' : ' empty'}" data-open="${kind}" data-i="${i}">${head ? `<small>${head}</small>` : ''}<span class="ph">${name ? pic(id, name) : '<span class="nopic">＋</span>'}${tag}</span><b>${esc(name || '選擇')}</b>${more ? `<small>${esc(more)}</small>` : ''}</button>`;
 	function team() {
 		const h = B.roster[S.horse], choices = S.cards.flatMap(c => (c && B.cards[c].pick || []).map((o, k) => ({ c, o, k })));
-		$('#p-team').innerHTML = `<h2>戰馬</h2><div class="mine">${slot('horse', 0, '', h?.id ?? 0, h ? who(S.horse) : '', h ? look(S.horse) : '')}<div class="styles" role="group" aria-label="跑法">${STYLES.map(([k, a, b]) => `<button type="button" data-run="${k}" aria-pressed="${k == S.style}">${a}<small>${b}</small></button>`).join('')}</div></div>
-<h2>繼承</h2><div class="slots g3">${S.gene.map((g, i) => slot('gene', i, SLOT[i], B.roster[g]?.id ?? 0, g && who(g), g && look(g))).join('')}</div>
-<h2>支援卡</h2><div class="slots g6">${S.cards.map((c, i) => slot('card', i, '', c, c && B.cards[c].name, c && `${B.cards[c].rare == 2 ? 'SR' : 'SSR'}・${TYPE[B.cards[c].type]}`)).join('')}</div>
-${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${choices.map(({ c, o, k }) => `<label>${esc(B.cards[c].name)}（${TYPE[B.cards[c].type]}）<select data-pick="${c}:${k}">${o.map((x, j) => `<option value="${j}"${j == chosen(c, k) ? ' selected' : ''}>${esc(x.map(i => nameOf(String(i))).join('、') || '不拿技能')}</option>`).join('')}</select></label>`).join('')}</div>` : ''}`;
+		const kin = (i: number) => slot('gene', i, SLOT[i], B.roster[S.gene[i]]?.id ?? 0, S.gene[i] && who(S.gene[i]), S.gene[i] && look(S.gene[i])), got = (l: string[]) => `<em>${l.filter(Boolean).length}／6</em>`;
+		$('#p-team').innerHTML = `<div class="box">${step(2, '戰馬')}<div class="mine">${slot('horse', 0, '', h?.id ?? 0, h ? who(S.horse) : '', h ? look(S.horse) : '')}<div class="styles" role="group" aria-label="跑法">${STYLES.map(([k, a, b]) => `<button type="button" data-run="${k}" aria-pressed="${k == S.style}">${a}<small>${b}</small></button>`).join('')}</div></div></div>
+<div class="box">${step(3, '繼承', got(S.gene))}<div class="kin">${[0, 3].map(i => `<div class="slots g3">${[i, i + 1, i + 2].map(kin).join('')}</div>`).join('')}</div></div>
+<div class="box">${step(4, '支援卡', got(S.cards))}<div class="slots g6">${S.cards.map((c, i) => slot('card', i, '', c, c && B.cards[c].name, '', c && `<b class="ty${KINDS.indexOf(B.cards[c].type)}">${BADGE[KINDS.indexOf(B.cards[c].type)]}</b>`)).join('')}</div>
+${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${choices.map(({ c, o, k }) => `<label>${esc(B.cards[c].name)}（${TYPE[B.cards[c].type]}）<select data-pick="${c}:${k}">${o.map((x, j) => `<option value="${j}"${j == chosen(c, k) ? ' selected' : ''}>${esc(x.map(i => nameOf(String(i))).join('、') || '不拿技能')}</option>`).join('')}</select></label>`).join('')}</div>` : ''}</div>`;
 	}
 	/** 二選一沒指定時，先選這場身距總和高的那邊 */
 	function chosen(c: string, k: number) {
@@ -119,9 +123,11 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 		S.off = S.off.filter(k => keys.has(k)); S.must = S.must.filter(k => keys.has(k)); for (const k in S.lv) if (!keys.has(k)) delete S.lv[k]; save();
 		const order = (a: Line, b: Line) => +!!useless(a) - +!!useless(b) || +b.sure - +a.sure || +gold(b.ids[0]) - +gold(a.ids[0]);
 		const item = (l: Line) => { const off = S.off.includes(l.key), must = S.must.includes(l.key), bad = useless(l), n = esc(label(l)); return `<li class="${off ? 'off' : ''}" data-row="${l.key}"><label><input type="checkbox" data-on="${l.key}"${off ? '' : ' checked'} aria-label="${n}，有拿到"><span><b class="c-${cat(l.ids[0])}"></b>${n}<small>${esc([l.from.join('、'), bad].filter(Boolean).join('・'))}</small></span></label><em>${prices(l)}</em><select data-lv="${l.key}" aria-label="${n}的提示等級"${off ? ' disabled' : ''}>${OFF.map((p, i) => `<option value="${i}"${i == lvOf(l) ? ' selected' : ''}>Lv${i}</option>`).join('')}</select><button type="button" data-must="${l.key}" aria-pressed="${must && !off}"${off ? ' disabled' : ''}>必點</button></li>`; };
-		const part = (k: Line['kind']) => { const l = lines.filter(x => x.kind == k).sort(order), on = l.some(x => !S.off.includes(x.key)); return l.length ? `<div class="cap"><h3>${GROUP[k]}</h3>${k == 'card' ? `<button type="button" data-all="${on ? 0 : 1}">${on ? '全部取消' : '全部勾選'}</button>` : ''}</div><ul class="pl">${l.map(item).join('')}</ul>` : ''; };
+		const list = (l: Line[]) => l.length ? `<ul class="pl">${l.map(item).join('')}</ul>` : '', fold = (k: string, l: Line[]) => l.length ? `<details class="more" data-fold="${k}"${shut.includes(k) ? ' open' : ''}><summary>不算馬身的 ${l.length} 招（回復技、這場用不到的）</summary>${list(l)}</details>` : '';
+		const part = (k: Line['kind']) => { const l = lines.filter(x => x.kind == k).sort(order), on = l.some(x => !S.off.includes(x.key)); return l.length ? `<div class="cap"><h3>${GROUP[k]}</h3>${k == 'card' ? `<button type="button" data-all="${on ? 0 : 1}">${on ? '全部取消' : '全部勾選'}</button>` : ''}</div>${list(l.filter(x => !useless(x) || S.must.includes(x.key)))}${fold(k, l.filter(x => useless(x) && !S.must.includes(x.key)))}` : ''; };
+		shut = [...root.querySelectorAll<HTMLElement>('#p-list details[open]')].map(x => x.dataset.fold!);
 		const any = S.horse || S.gene.some(Boolean) || S.cards.some(Boolean) || S.extra.length;
-		$('#p-list').innerHTML = `<h2>技能清單</h2>${any ? '<p class="sub">沒跳靈感、沒拿到的技能，取消勾選就不會算進去。等級改成遊戲裡顯示的提示等級。</p>' : '<p class="sub">選好上面的戰馬、繼承、支援卡，拿得到的技能會列在這裡。</p>'}${(['own', 'gene', 'card', 'extra'] as const).map(part).join('')}<button type="button" class="wide" data-open="skill">＋ 新增技能（白因子、劇本）</button>`;
+		$('#p-list').innerHTML = `${step(5, '技能清單', any ? `<em>${lines.filter(l => !S.off.includes(l.key)).length} 招</em>` : '')}${any ? '<ul class="tips"><li><b>勾選</b>沒跳靈感、沒拿到的就取消</li><li><b>Lv</b>改成遊戲裡的靈感等級</li><li><b>必點</b>不管划不划算都先買，例如回復技</li></ul>' : '<p class="sub">選好上面的戰馬、繼承、支援卡，拿得到的技能會列在這裡。</p>'}${(['own', 'gene', 'card', 'extra'] as const).map(part).join('')}<button type="button" class="wide" data-open="skill">＋ 新增技能（白因子、劇本）</button>`;
 		note();
 	}
 	function note(text = '') {
@@ -175,21 +181,24 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 		} catch (x) { if (me != run) return; console.error(x); halt(); busy = false; note(); out.innerHTML = '<p class="lead">這次沒有算完，請再按一次確認。</p>'; }
 	}
 	function show(p: Plan, list: (Ware & { line: Line })[], idle: Line[]) {
-		const up = (v: number) => `${v < 0.005 ? '±0' : '+' + v.toFixed(2)} 身`, fast = (i: string) => ['accel', 'both'].includes(table[p.turn[i] ?? i]?.eff), part: { [k: string]: string[] } = { must: [], fast: [], slow: [] }, lv = list.map(() => 0);
-		for (const [i, n, , v] of p.steps) {
-			const w = list[i], top = w.t[n - 1].id, to = part[lv[i] < w.floor ? 'must' : fast(top) ? 'fast' : 'slow'], src = w.line.kind == 'own' ? '自帶' : w.line.kind == 'gene' ? '繼承' : w.line.kind == 'extra' ? '因子' : '';
+		const up = (v: number) => `${v < 0.005 ? '±0' : '+' + v.toFixed(2)} 身`, fast = (i: string) => ['accel', 'both'].includes(table[p.turn[i] ?? i]?.eff), part: { [k: string]: string[] } = { fast: [], slow: [] }, lv = list.map(() => 0), fixed = { n: 0, pt: 0 };
+		for (const [i, n, c, v] of p.steps) {
+			// 玩家自己指定必點的不用再推薦，只算進花費和總馬身
+			if (lv[i] < list[i].floor) { fixed.n++; fixed.pt += c; lv[i] = n; continue; }
+			const w = list[i], top = w.t[n - 1].id, to = part[fast(top) ? 'fast' : 'slow'], src = w.line.kind == 'own' ? '自帶' : w.line.kind == 'gene' ? '繼承' : w.line.kind == 'extra' ? '因子' : '';
 			// 白技、金技分開列，身距寫在最後點的那一招
-			w.t.slice(lv[i], n).forEach((t, k, all) => to.push(`<li>${esc(nameOf(t.id))}${p.turn[t.id] ? `<small>（進化成 ${esc(nameOf(p.turn[t.id]))}）</small>` : ''}${src ? `<small>（${src}）</small>` : ''}<span class="ac">${num(t.cost)} PT${k == all.length - 1 ? `・${table[t.id] && !why(p.turn[t.id] ?? t.id) ? up(v) : '不計身距'}` : ''}</span></li>`));
+			w.t.slice(lv[i], n).forEach((t, k, all) => to.push(`<li class="k-${cat(t.id)}">${esc(nameOf(t.id))}${p.turn[t.id] ? `<small>（進化成 ${esc(nameOf(p.turn[t.id]))}）</small>` : ''}${src ? `<small>（${src}）</small>` : ''}<span class="ac">${num(t.cost)} PT${k == all.length - 1 ? `<b>${table[t.id] && !why(p.turn[t.id] ?? t.id) ? up(v) : '不計身距'}</b>` : ''}</span></li>`));
 			lv[i] = n;
 		}
 		const block = (name: string, l: string[]) => l.length ? `<h3>${name}</h3><ul class="sk">${l.join('')}</ul>` : '', left = +S.pt - p.spent;
-		const rest = [...p.rest].sort((a, b) => b[1] - a[1]).map(([i, v, c]) => `<li>${esc(nameOf(list[i].t[list[i].t.length - 1].id))}<span class="ac">${num(c)} PT・${up(v)}</span></li>`), skip = idle.map(l => `<li>${esc(label(l))}<small>（${esc(useless(l))}）</small></li>`);
-		$('#p-out').innerHTML = `<h2>推薦點法</h2><p class="lead">期望快 <b>${p.total.toFixed(2)} 身</b>，花 ${num(p.spent)} PT，剩 ${num(left)} PT</p>${block('必點', part.must)}${block('加速度技能', part.fast)}${block('速度技能', part.slow)}${p.steps.length ? '' : '<p class="sub">這些 PT 不夠點任何有用的技能。</p>'}
-${rest.length || skip.length ? `<details class="more"><summary>沒點的技能（${rest.length + skip.length}）</summary>${rest.length ? `<p class="sub">數字是照上面點完後，再加這一招會多幾身。</p><ul class="sk">${rest.join('')}</ul>` : ''}${skip.length ? `<h3>這場不算身距的</h3><ul class="sk">${skip.join('')}</ul>` : ''}</details>` : ''}`;
+		const rest = [...p.rest].sort((a, b) => b[1] - a[1]).map(([i, v, c]) => `<li>${esc(nameOf(list[i].t[list[i].t.length - 1].id))}<span class="ac">${num(c)} PT<b>${up(v)}</b></span></li>`), skip = idle.map(l => `<li>${esc(label(l))}<small>（${esc(useless(l))}）</small></li>`);
+		$('#p-out').innerHTML = `<div class="box"><h2>推薦點法</h2><dl class="sum"><div><dt>期望快</dt><dd>${p.total.toFixed(2)}<small>身</small></dd></div><div><dt>花費</dt><dd>${num(p.spent)}<small>PT</small></dd></div><div><dt>剩下</dt><dd>${num(left)}<small>PT</small></dd></div></dl>${fixed.n ? `<p class="sub">花費已包含你指定必點的 ${fixed.n} 招，共 ${num(fixed.pt)} PT。</p>` : ''}${block('加速度技能', part.fast)}${block('速度技能', part.slow)}${p.steps.length ? '' : '<p class="sub">這些 PT 不夠點任何有用的技能。</p>'}
+${rest.length || skip.length ? `<details class="more"><summary>沒點的技能（${rest.length + skip.length}）</summary>${rest.length ? `<p class="sub">數字是照上面點完後，再加這一招會多幾身。</p><ul class="sk">${rest.join('')}</ul>` : ''}${skip.length ? `<h3>這場不算身距的</h3><ul class="sk">${skip.join('')}</ul>` : ''}</details>` : ''}</div>`;
 	}
 
 	// ---- 選角色、選卡、加技能的視窗 ----
 	/** f＝卡片種類，或白技／金技；r＝卡片稀有度 */
+	let shut: string[] = [];
 	let box = { kind: '', i: 0, q: '', f: '', r: '' };
 	function open(kind: string, i: number) {
 		box = { kind, i, q: '', f: kind == 'skill' ? 'white' : '', r: '' }; const d = $<HTMLDialogElement>('#p-box'), full = kind == 'horse' ? S.horse : kind == 'gene' ? S.gene[i] : kind == 'card' ? S.cards[i] : '';
