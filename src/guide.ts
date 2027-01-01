@@ -57,7 +57,7 @@ export function analyze(c: any, id: number): string[] {
 	const L = D - last.start;
 	out.push(`最終直線 ${m(L)}，${L < 340 ? '偏短，位置要在中盤就搶好。' : L > 450 ? '偏長，終盤提速有時間發揮，後段腳質比較追得上。' : '長度中等。'}`);
 	const duel = DUEL[id];
-	if (duel) out.push(`<b>追比</b>（並排加速）：意志力 1200、全程追比約快 ${duel.toFixed(1)} 身。${L > 450 ? '直線長，意志力值得練高，耐力也要留到終點。' : L < 340 ? '直線短，意志力 1200 就夠，其他能力值優先。' : '意志力有基本量就好。'}`);
+	if (duel) out.push(`<b>追比</b>（並排加速）：意志力 1200、全程追比約快 ${duel.toFixed(1)} 身。${L > 450 ? '直線長，意志力值得練高，耐力也要留到終點。' : L < 340 ? '直線短，追比時間不長，先顧速度和力量，意志力再練滿。' : '意志力也盡量練滿。'}`);
 	else if (duel === 0) out.push('<b>追比</b>（並排加速）需要體力剩 15% 以上，這個距離不帶回復技幾乎撐不到。');
 	return out;
 }
@@ -184,7 +184,7 @@ ${rich.length ? `<p>這場綠技多的卡（戰馬、種馬都能用）：</p><u
 		if (!q.deck) return q.cards ? `<h4>支援卡（SSR）</h4><p>${q.cards}</p>` : '';
 		const [n, raw, low] = d.pt, near = (x: number) => Math.round(x / 50) * 50, [plain, sharp] = d.plan, who = (from: [number, boolean][]) => '來源：' + from.map(([c, gold]) => d.cards[c][0] + (gold ? '（金技）' : '')).join('、');
 		return `<h3>戰馬支援卡</h3>${sixOf(key, q.deck)}<p class="sub">「替換」是手上沒有時的備案，其餘六張是推薦組合。「綠技」標的是這場會發動的數量，括號裡是要看運氣的條件。</p>${cardList(key, q.deck, start, 'deck')}
-<h4>這副卡拿得到的金技</h4><p class="sub">事件要二選一的，只算選的那邊。</p><p>${d.gold.map(([n, heal]) => heal ? `<b>${n}（回體力 ${heal}%）</b>` : n).join('、')}</p>
+<h4>這副卡拿得到的金技</h4><p class="sub">事件要二選一的，只算選的那邊。</p><p>${d.gold.map(([n, heal]) => heal ? `<b>${n}</b>` : n).join('、')}</p>
 ${startHtml(d, courses[e.course])}
 <h3>技能全點完要多少 PT</h3><table class="info"><thead><tr><th scope="col">花在哪</th><th scope="col">沒有切者</th><th scope="col">有切者</th></tr></thead><tbody>
 <tr><th scope="row">卡片的 ${n} 個有用技能</th><td>${near(plain.cards)}</td><td>${near(sharp.cards)}</td></tr><tr><th scope="row">精髓＋4 個繼承固有</th><td>600</td><td>550</td></tr><tr><th scope="row"><b>合計</b></th><td><b>${near(plain.total)}</b></td><td><b>${near(sharp.total)}</b></td></tr><tr><th scope="row">以練到 7000 PT 來算</th>${[plain, sharp].map(x => `<td>${x.spare >= 110 ? `剩 ${near(x.spare)}，約再點 ${Math.floor(x.spare / 110)} 招因子` : x.spare > -100 ? '剛好用完' : `<b>少 ${near(-x.spare)}</b>`}</td>`).join('')}</tr></tbody></table>

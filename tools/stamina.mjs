@@ -64,3 +64,8 @@ for (const st of Object.keys(NAME)) {
   const R = o => race(st, { stamina: rich, ...o }), n = R({}), d = g => R({ duel: true, guts: g });
   console.log(`  追比幾身 ${[600, 900, 1200, 1400, 1600].map(g => `意${g} ${gap(R({ guts: g }), d(g)).toFixed(2)}`).join('、')}｜追比中 意1200→1400 ${gap(d(1200), d(1400)).toFixed(2)}、沒追比 ${gap(R({ guts: 1200 }), R({ guts: 1400 })).toFixed(2)}｜力1500→1700 ${gap(R({ power: 1500, duel: true }), R({ power: 1700, duel: true })).toFixed(2)}｜速1650→1850 ${gap(R({ speed: 1650, duel: true }), R({ speed: 1850, duel: true })).toFixed(2)}｜全速衝刺 ${gap(n, R({ zenkai: true })).toFixed(2)}（${R({ zenkai: true }).hit?.toFixed(0)}m 起）`);
 }
+// 追比時一個回復技抵多少耐力：白回 1.5%、金回 5.5%，都在中途發動
+for (const st of Object.keys(NAME)) {
+  const fine = o => { let lo = 39, hi = 520; while (hi - lo > 1) { const m = lo + hi >> 1; duel(race(st, { duel: true, ...o, stamina: m * 5 })) ? hi = m : lo = m; } return hi * 5; }, a = fine({});
+  console.log(`${NAME[st]} 追比全程 ${a}｜一個白回抵 ${a - fine({ heal: 1.5 })}、一個金回抵 ${a - fine({ heal: 5.5 })}`);
+}
