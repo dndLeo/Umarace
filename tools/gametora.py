@@ -114,7 +114,7 @@ def evo():
     print('進化條件', len(out), '個')
 
 def choices():
-    """養成事件裡要選一邊的技能：{卡片ID: [[選項一的技能, 選項二的技能, ..], ..]}。各選項都給的不列。友人、團隊卡最多一個金技，不用查
+    """回傳兩份：養成事件裡要選一邊的技能 {卡片ID: [[選項一的技能, 選項二的技能, ..], ..]}（各選項都給的不列），和事件給幾級提示 {卡片ID: {技能: 級數}}。友人、團隊卡最多一個金技，不用查
     事件檔的編號比字典大一個固定數，改版可能會變，所以用「解出來的技能都在卡片清單裡」自動找；找不到完全吻合的就停下來"""
     d = load('dict/evrew'); ev = dict(load('training_events/ssr') + load('training_events/sr')); own = {x['support_id']: set(x.get('event_skills') or []) for x in load('support-cards')}
     def skills(r, n): return [d[k - n][2] for k in r if 0 <= k - n < len(d) and d[k - n] and d[k - n][0] == 'sk']
@@ -123,17 +123,20 @@ def choices():
         return sum(z) / len(z) if len(z) > 500 else 0
     n = max(range(200), key=fit)
     if fit(n) < 1: sys.exit(f'事件選項對不上卡片技能（最高 {fit(n):.0%}），GameTora 可能改了格式，要先修 choices()')
-    out = {}
+    out = {}; lv = {}
     for c, es in ev.items():
         for e in es:
+            for x in e[1]:
+                for k in x[1]:
+                    if 0 <= k - n < len(d) and d[k - n] and d[k - n][0] == 'sk': z = lv.setdefault(c, {}); z[d[k - n][2]] = max(int(d[k - n][1].split('/')[0]), z.get(d[k - n][2], 0))
             o = [list(dict.fromkeys(skills(x[1], n))) for x in e[1]]; both = set(o[0]).intersection(*o[1:])
             o = [[i for i in x if i not in both] for x in o]
             if sum(map(bool, o)) > 1: out.setdefault(c, []).append(o)
-    return out
+    return out, lv
 
 def cards():
-    """台服已上線或已有預估日期的 SSR、SR：名稱、種類、上線日、滿凸數值、事件技能、提示技能（只留台服已實裝的）。pick＝事件技能裡只能選一邊的"""
-    s = usable(); two = choices(); ban = {b['support_id']: b for b in load('gacha/support_banners')}; out = {}; g = {str(x['id']): x for x in load('skills')}
+    """台服已上線或已有預估日期的 SSR、SR：名稱、種類、上線日、滿凸數值、事件技能、提示技能（只留台服已實裝的）。pick＝事件技能裡只能選一邊的；lv＝事件給的提示級數（1 級不列）"""
+    s = usable(); two, lv = choices(); ban = {b['support_id']: b for b in load('gacha/support_banners')}; out = {}; g = {str(x['id']): x for x in load('skills')}
     for x in load('support-cards'):
         tw = (ban.get(x['support_id']) or {}).get('banners', {}).get('zh_tw') or []
         d = x.get('release_zh_tw') or (day(min(b['start'] for b in tw)) if tw else None)
@@ -142,6 +145,8 @@ def cards():
         c = out[x['support_id']] = {'name': x['name_tw'], 'type': x['type'], 'rare': x['rarity'], 'date': d, 'v': stats(x), 'event': ok(x.get('event_skills')), 'hint': ok((x.get('hints') or {}).get('hint_skills'))}
         pick = [p for p in ([ok(o) for o in e] for e in two.get(x['support_id'], [])) if sum(map(bool, p)) > 1]
         if pick: c['pick'] = pick
+        up = {i: v for i, v in lv.get(x['support_id'], {}).items() if v > 1 and str(i) in s}
+        if up: c['lv'] = up
         if not x.get('release_zh_tw') and all(b.get('is_estimated') for b in tw): c['est'] = 1  # 已公布的卡池不算預估
     (ROOT / 'data/cards.json').write_text('{\n' + ',\n'.join(f'"{k}":' + json.dumps(v, ensure_ascii=False, separators=(',', ':')) for k, v in out.items()) + '\n}\n', 'utf-8')
     print('支援卡', len(out), '張，未上線', sum('est' in c for c in out.values()), '，事件要二選一', sum('pick' in c for c in out.values()))

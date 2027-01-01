@@ -2,13 +2,13 @@
 export type Pick = [string, string?];          // [技能名, 說明]
 export type Style = 'nige' | 'senkou' | 'sasi' | 'oikomi';
 export type Char = { name: string, look: string, style: Style, tier: string, date: string, why: string, own?: string, evo?: string[] };
-/** 支援卡：[卡片ID, 分級, 理由, 二選一時指定要選的技能?]；沒指定就由程式挑身距最高的；tip＝寫在「先點」下面的提醒（例如某角色不用點哪招）。名稱、上線日、給什麼技能由打包時帶入 */
+/** 支援卡：[卡片ID, 分級, 理由, 二選一時指定要選的技能?]；沒指定就由程式挑身距最高的。名稱、上線日、給什麼技能由打包時帶入 */
 export type Use = '必備' | '優先' | '自由' | '替換';
 export type CardPick = [number, Use, string, string?];
 export type Table = { title: string, head: string[], rows: string[][], notes: string[] };
 export type Plan = {
 	lead: string[], keys: string[], best: Style,
-	styles: { [k in Style]: { verdict: string, why: string, must: Pick[], good: string[], inherit: Pick[], cards?: string, deck?: CardPick[], stud?: CardPick[], stats: string, tip?: string } },
+	styles: { [k in Style]: { verdict: string, why: string, must: Pick[], good: string[], inherit: Pick[], cards?: string, deck?: CardPick[], stud?: CardPick[], stats: string } },
 	chars: Char[], stats: [string, string][], tables?: Table[], team: string[], trap: string[], dates?: [string, string][], sources: [string, string][]
 };
 export type Event = { id: string, kind: 'cm' | 'loh', no: number, name: string, course: number, season: number, weather: number, ground: number, est: string, jp: string, plan?: Plan };

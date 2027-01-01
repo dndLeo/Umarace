@@ -19,6 +19,10 @@ export function rankRange(s: Info, e: Event): [number, number] | null {
 }
 // 各腳質平常跑在第幾名（9 匹）；名次條件完全對不上的技能不算有效
 const SEAT: { [k in Style]: [number, number] } = { nige: [1, 3], senkou: [2, 5], sasi: [3, 7], oikomi: [6, 9] };
+/** 平常跑在第幾名到第幾名，依出賽匹數換算 */
+export const seats = (e: Event, st: Style) => SEAT[st].map(x => Math.round(x * runners(e) / 9)) as [number, number];
+/** 跑在第 p 名時，這招的名次條件過不過 */
+export const passes = (s: Info, e: Event, p: number) => { const n = runners(e), at = (x: number) => Math.round(n * x / 100); return !s.rank || s.rank.some(([a, b, ra, rb]) => p >= Math.max(a, at(ra), 1) && p <= Math.min(b, at(rb), n)); };
 export function reachable(s: Info, e: Event, st: Style) {
 	const r = rankRange(s, e), k = runners(e) / 9;
 	return !r || r[0] <= Math.round(SEAT[st][1] * k) && r[1] >= Math.round(SEAT[st][0] * k);

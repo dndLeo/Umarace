@@ -3,12 +3,20 @@ import { courses, info, load, Row, Info } from '@source';
 import { VENUE } from './text';
 import { EVENTS, Event, Style, Pick } from './events';
 import decks from 'virtual:decks';
+import order from 'virtual:order';
+import icons from 'virtual:icons';
 import how from 'virtual:how';
 import type { CardPick } from './events';
 import { fits, rankRange, runners } from './fits';
 
 const NAME: {[k: string]: [string, string]} = { nige: ['逃', '領頭'], senkou: ['先', '前列'], sasi: ['差', '居中'], oikomi: ['追', '後追'] };
 const KIND = { cm: '冠軍聯賽 CM', loh: 'LoH 群英聯賽' };
+const plainText = (s: string) => s.replace(/<[^>]+>/g, '');
+/** 支援卡縮圖；名字就在旁邊，所以不用替代文字 */
+const cardImg = (c: number) => icons[c] ? `<img class="card" src="${icons[c]}" alt="" width="56" height="56" loading="lazy">` : '';
+const TYPES = ['速', '耐', '力', '意', '智', '友人', '團隊'], TYPE_NAME = ['速度', '耐力', '力量', '意志', '智力', '友人', '團隊'];
+/** 一副卡排成一列：大圖、左下角類型、名字在下面。new＝這隻馬換上的卡 */
+const cardRow = (list: (readonly [id: number, name: string, type: string, now?: boolean])[]) => `<ul class="cd">${[...list].sort((a, b) => TYPES.indexOf(a[2]) - TYPES.indexOf(b[2])).map(([c, n, t, now]) => { const k = TYPES.indexOf(t); return `<li${now ? ' class="new"' : ''}><span class="im">${cardImg(c)}<b class="ty${k}">${TYPE_NAME[k]}</b>${now ? '<em>換上</em>' : ''}</span>${n}</li>`; }).join('')}</ul>`;
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 
 export const place = (c: any) => `${VENUE[c.raceTrackId]} ${c.surface == 1 ? '草地' : '沙地'} ${c.distance}m${['', '', '・內', '・外', '・外→內'][c.course]}`;
@@ -69,7 +77,7 @@ export function find(skills: {[id: string]: Info}, name: string, cats: string[])
 }
 
 export function guideView(root: HTMLElement) {
-	const S = { kind: 'cm' as 'cm' | 'loh', id: 'cm40', style: 'sasi' as Style };
+	const S = { kind: 'cm' as 'cm' | 'loh', id: 'cm40', style: 'sasi' as Style, char: 0 };
 	let skills: {[id: string]: Info} | null = null, rows: Map<string, Row> | null = null, rowsKey = '', failed = false;
 	const ev = () => EVENTS.find(e => e.id == S.id)!;
 
@@ -120,27 +128,57 @@ export function guideView(root: HTMLElement) {
 			: `<p><b>「喜愛賽馬娘」這場搶不到位置。</b>它的強項是提早解除開跑限速，但要 5 秒後才發動，2000m 以下限速那時已經結束。這場只當一般提速技，約 ${lb.toFixed(2)} 身（160 PT）；超過 2000m 的賽道才優先拿。</p>`;
 		return `<h3>開跑搶位</h3>${combo}<p><b>綠技湊 3 個，觸發「打好基礎」。</b>${front ? `${NAME[S.style][1]}開跑就要搶位置，值得優先湊。` : `${NAME[S.style][1]}不用搶開頭，有餘力再拿。`}「打好基礎」要序盤先發動 3 個技能才會加速，綠技開跑就各算一個。單獨帶約快 <b>${b.toFixed(2)} 身</b>（100 PT）${nige ? '，搶到領頭的好處還沒算在內' : '，因為開跑有限速，效果比逃馬小'}。</p>
 <p>這副卡會發動的綠技：${sure.length ? greenText(sure) : '沒有'}${luck.length ? `；看運氣的：${greenText(luck)}` : ''}。${sure.length < 3 ? `<b>還差 ${3 - sure.length} 個才穩</b>，用因子或下面的卡補。` : '提示都有拿到就湊得滿 3 個。'}${from.length ? `「打好基礎」從${from.join('、')}拿。` : '「打好基礎」這副卡沒有，要靠因子。'}</p>
-${rich.length ? `<p>這場綠技多的卡（戰馬、種馬都能用）：</p><ul>${rich.map(([n, t, r, g, has]: any) => `<li><b>${n}</b>（${t}・${r}）：${greenText(g)}${has.length ? `；也給「${has.join('」「')}」` : ''}</li>`).join('')}</ul>` : ''}${fond}
+${rich.length ? `<p>這場綠技多的卡（戰馬、種馬都能用）：</p><ul class="chars">${rich.map(([c, n, t, r, g, has]: any) => `<li class="pic">${cardImg(c)}<div><b>${n}</b>（${t}・${r}）：${greenText(g)}${has.length ? `；也給「${has.join('」「')}」` : ''}</div></li>`).join('')}</ul>` : ''}${fond}
 <p class="sub">「打好基礎」${nige ? '和走位三件套' : ''}的 PT 沒有算進下面的表。</p>`;
 	}
 
+	/** 主推的六張（不含替換） */
+	const sixOf = (id: string, list: CardPick[]) => cardRow(list.filter(x => x[1] != '替換').map(([c]) => [c, decks[id].cards[c][0], decks[id].cards[c][1]] as const));
 	// 支援卡清單：分級、理由、給的好技能、上線狀態
 	const cardList = (id: string, list: CardPick[], start: string, kind: 'deck' | 'stud') => `<ul class="chars">${list.map(([c, use, why]) => {
 		const d = decks[id], [name, type, rare, date, [like, lv, rate, pt], est] = d.cards[c], [green, has] = d.green.cards[c];
-		return `<li><div class="ch"><b class="use u${['必備', '優先', '自由', '替換'].indexOf(use)}">${use}</b><strong>${name}</strong><span>${type}・${rare}</span>${green.length ? `<b class="green${green.length > 1 ? '' : ' one'}">綠技 ${green.length}</b>` : ''}</div><p>${why}</p>${(d.choose[kind][c] ?? []).map(t => `<p class="sub"><b>事件二選一：</b>${t}</p>`).join('')}${green.length || has.length ? `<p class="sub">${[green.length && '綠技：' + greenText(green), has.length && `給「${has.join('」「')}」`].filter(Boolean).join('；')}</p>` : ''}${like || lv || pt ? `<p class="sub">滿凸：得意率 ${like}、提示 Lv+${lv}、提示率 +${rate}%、技能 PT +${pt}</p>` : ''}<p class="sub">${[d.give[c].length ? d.give[c].join('、') : '', date > start ? `<b class="soon">台服${est ? '預估' : ''} ${date} 才上線</b>` : `台服${est ? '預估' : ''} ${date} 上線`].filter(Boolean).join('；')}</p></li>`;
+		return `<li class="pic">${cardImg(c)}<div><div class="ch"><b class="use u${['必備', '優先', '自由', '替換'].indexOf(use)}">${use}</b><strong>${name}</strong><span>${type}・${rare}</span>${green.length ? `<b class="green${green.length > 1 ? '' : ' one'}">綠技 ${green.length}</b>` : ''}</div><p>${why}</p>${(d.choose[kind][c] ?? []).map(t => `<p class="sub"><b>事件二選一：</b>${t}</p>`).join('')}${green.length || has.length ? `<p class="sub">${[green.length && '綠技：' + greenText(green), has.length && `給「${has.join('」「')}」`].filter(Boolean).join('；')}</p>` : ''}${like || lv || pt ? `<p class="sub">滿凸：得意率 ${like}、提示 Lv+${lv}、提示率 +${rate}%、技能 PT +${pt}</p>` : ''}<p class="sub">${[d.give[c].length ? d.give[c].join('、') : '', date > start ? `<b class="soon">台服${est ? '預估' : ''} ${date} 才上線</b>` : `台服${est ? '預估' : ''} ${date} 上線`].filter(Boolean).join('；')}</p></div></li>`;
 	}).join('')}</ul>`;
+	// 這隻馬用的六張卡，和共用卡組不同的標出來並說明
+	const deckOf = (x: (typeof order)[string][number]) => `<h4>這隻馬的支援卡</h4>${cardRow(x.deck)}${x.swap.map(w => `<p>${w.own ? `練她時不能帶自己的卡，<b>「${w.out}」換成「${w.in}」</b>` : `<b>「${w.out}」換成「${w.in}」</b>，整套多約 ${w.up.toFixed(1)} 身`}。${w.more.length ? `多拿到${w.more.join('、')}` : ''}${w.more.length && w.less.length ? '；' : ''}${w.less.length ? `少了${w.less.join('、')}` : ''}${w.more.length || w.less.length ? '。' : ''}${w.est ? `這張台服預估 ${w.day} 上線。` : ''}</p>`).join('') || '<p class="sub">和下面的共用卡組一樣，換別張沒有明顯更好。</p>'}`;
+	// 技能順序：先點、接著點、PT 不夠先放掉、不用點
+	const skillOrder = (x?: (typeof order)[string][number]) => {
+		let at = 0;
+		const chips = (a: string[]) => `<ol class="sk" style="counter-reset:n ${(at += a.length) - a.length}">${a.map(n => `<li>${n}</li>`).join('')}</ol>`;
+		return !x ? '' : `${deckOf(x)}<h4>先點（照順序）</h4>${chips(x.first)}${x.next.length ? `<h4>接著點</h4>${chips(x.next)}` : ''}${x.last.length ? `<h4>PT 不夠先放掉（由左到右放）</h4><p>${x.last.join('、')}</p>` : ''}${x.skip.length ? `<h4>不用點</h4><p>${x.skip.join('、')}</p>` : ''}${x.weak.length ? `<h4>單看很高，一起帶就縮水</h4><p>${x.weak.map(([n, b, u, c]) => `${n}（單獨 ${b.toFixed(2)} 身，疊上去只多 ${u.toFixed(2)} 身，要 ${c} PT）`).join('、')}</p>` : ''}
+<p class="sub">先放好角色固有、進化和四個繼承固有，再逐招算「加上去還能多幾身」除以 PT，由高到低排。看名次的技能，常跑的名次合不上時不算發動。</p>`;
+	};
+	const useful = (e: Event) => `<h3>好用的技能</h3>${decks[e.id + S.style] ? '<p class="sub">推薦的戰馬卡、種馬卡給得到的有效技能全部列出，小字是哪張卡給的。種馬卡的要做成因子再繼承。</p>' : ''}`;
+	/** 一般技能：攻略點名的排前面，再接卡片給得到的全部有效技能 */
+	function basics(e: Event): Item[] {
+		const q = e.plan!.styles[S.style], all = decks[e.id + S.style]?.all ?? [], from = new Map(all.map(([id, a, b]) => [id, [a && '戰馬：' + a, b && '種馬：' + b].filter(Boolean).join('；')]));
+		const top = picks(q.must, BASIC, true), have = new Set(top.map(x => x[0])), rest = [...new Set([...picks(q.good.map(n => [n] as Pick), BASIC).map(x => x[0]), ...from.keys()])].filter(id => !have.has(id)).sort((a, b) => avg(b) - avg(a));
+		return [...top.map(([id, note, t]) => [id, [plainText(note), from.get(id)].filter(Boolean).join('・'), t] as const), ...rest.map(id => [id, from.get(id) ?? ''] as const)];
+	}
+	const charsOf = (e: Event) => e.plan!.chars.filter(c => c.style == S.style);
+	/** 點到的那隻：介紹、固有、進化、建議點的技能 */
+	function charHtml(e: Event) {
+		const c = charsOf(e)[S.char], list = order[e.id + S.style] ?? [];
+		if (!c) return skillOrder(list[0]);
+		return `<div class="ch"><b class="tier t${c.tier}">${c.tier}</b><strong>${c.name}</strong><span>${c.look}</span></div><p>${c.why}</p><p class="sub">${[c.own && `固有「${c.own}」${avg(find(skills!, c.own, ['unique'])).toFixed(2)} 身`, `台服 ${c.date}`].filter(Boolean).join('；')}</p>${(c.evo ?? []).map(n => `<p class="sub">進化「${n}」${avg(find(skills!, n, ['evo'])).toFixed(2)} 身${how[n] ? `<br>條件：${esc(how[n])}` : ''}</p>`).join('')}${(c.evo ?? []).some(n => how[n]) ? '<p class="sub">條件用「；」分開的都要達成，「或」只要其中一個。</p>' : ''}${skillOrder(list.find(x => x.name == c.name && x.look == c.look))}`;
+	}
+	function charList(e: Event) {
+		const list = charsOf(e);
+		if (!list.length) return order[e.id + S.style] ? `<h3>建議點的技能</h3><div id="char">${charHtml(e)}</div>` : '';
+		return `<h3>推薦角色</h3><p class="sub">點頭像，看這隻馬建議點的技能。</p><div class="faces" role="group" aria-label="推薦角色">${list.map((c, i) => `<button type="button" data-char="${i}" aria-pressed="${i == S.char}" aria-controls="char"><span class="face">${icons[`${c.name}|${c.look}`] ? `<img src="${icons[`${c.name}|${c.look}`]}" alt="" width="64" height="64">` : c.name[0]}<b class="tier t${c.tier}">${c.tier}</b></span>${c.name}</button>`).join('')}</div><div id="char" aria-live="polite">${charHtml(e)}</div>`;
+	}
 	function support(e: Event) {
 		const q = e.plan!.styles[S.style], key = e.id + S.style, d = decks[key], start = e.est.replace(/\/(\d)(?!\d)/g, '/0$1').replace(/\//g, '-');
 		if (!q.deck) return q.cards ? `<h4>支援卡（SSR）</h4><p>${q.cards}</p>` : '';
 		const [n, raw, low] = d.pt, near = (x: number) => Math.round(x / 50) * 50, [plain, sharp] = d.plan, who = (from: [number, boolean][]) => '來源：' + from.map(([c, gold]) => d.cards[c][0] + (gold ? '（金技）' : '')).join('、');
-		return `<h3>戰馬支援卡</h3><p class="sub">「替換」是手上沒有時的備案，其餘六張是推薦組合。「綠技」標的是這場會發動的數量，括號裡是要看運氣的條件。</p>${cardList(key, q.deck, start, 'deck')}
+		return `<h3>戰馬支援卡</h3>${sixOf(key, q.deck)}<p class="sub">「替換」是手上沒有時的備案，其餘六張是推薦組合。「綠技」標的是這場會發動的數量，括號裡是要看運氣的條件。</p>${cardList(key, q.deck, start, 'deck')}
 <h4>這副卡拿得到的金技</h4><p class="sub">事件要二選一的，只算選的那邊。</p><p>${d.gold.map(([n, heal]) => heal ? `<b>${n}（回體力 ${heal}%）</b>` : n).join('、')}</p>
 ${startHtml(d, courses[e.course])}
 <h3>技能全點完要多少 PT</h3><table class="info"><thead><tr><th scope="col">花在哪</th><th scope="col">沒有切者</th><th scope="col">有切者</th></tr></thead><tbody>
 <tr><th scope="row">卡片的 ${n} 個有用技能</th><td>${near(plain.cards)}</td><td>${near(sharp.cards)}</td></tr><tr><th scope="row">精髓＋4 個繼承固有</th><td>600</td><td>550</td></tr><tr><th scope="row"><b>合計</b></th><td><b>${near(plain.total)}</b></td><td><b>${near(sharp.total)}</b></td></tr><tr><th scope="row">以練到 7000 PT 來算</th>${[plain, sharp].map(x => `<td>${x.spare >= 110 ? `剩 ${near(x.spare)}，約再點 ${Math.floor(x.spare / 110)} 招因子` : x.spare > -100 ? '剛好用完' : `<b>少 ${near(-x.spare)}</b>`}</td>`).join('')}</tr></tbody></table>
-<p>先點：${d.first.join('、')}。</p>${q.tip ? `<p>${q.tip}</p>` : ''}${plain.drop.length ? `<p>沒有切者時，想再塞因子（${plain.factors.slice(0, 5).join('、')}）就先放掉：${plain.drop.slice(-6).reverse().join('、')}。</p>` : ''}
-<p class="sub">卡片技能以原價 ${raw} PT 的 75% 估（提示平均約 Lv3），切者以九折估，角色自帶技能要另外加。手上都是滿凸卡、每招都拿到提示時，卡片技能最低約 ${near(low)} PT。練得到多少 PT 因人而異，日服有玩家回報約 6000～6500，低於 7000 就照「先放掉」的順序少點。</p>
-<h3>種馬支援卡</h3><p>目標是把戰馬卡練不到的好技能做成白因子，再繼承給戰馬。</p>${table('適合做因子的技能', grouped(d.factors.map(([id, from]) => [id, who(from)] as const)))}
+
+<p class="sub">卡片技能以原價 ${raw} PT 的 75% 估（提示平均約 Lv3），切者以九折估，角色自帶技能要另外加。手上都是滿凸卡、每招都拿到提示時，卡片技能最低約 ${near(low)} PT。練得到多少 PT 因人而異，日服有玩家回報約 6000～6500，低於 7000 就從推薦角色的「PT 不夠先放掉」開始少點。</p>
+<h3>種馬支援卡</h3>${q.stud ? sixOf(key, q.stud) : ''}<p>目標是把戰馬卡練不到的好技能做成白因子，再繼承給戰馬。</p>${table('適合做因子的技能', grouped(d.factors.map(([id, from]) => [id, who(from)] as const)))}
 ${d.none.length ? `<p class="sub">也有用，但沒有支援卡給：${d.none.join('、')}。借因子時順便看。</p>` : ''}${q.stud ? cardList(key, q.stud, start, 'stud') : ''}
 <p class="sub">練種馬時只點要做成因子的技能。來源標「金技」的比較好：學金技時，底下的白技約四成會成因子；只學白技約兩成。繼承固有不會變因子，不用點。</p>`;
 	}
@@ -151,9 +189,8 @@ ${d.none.length ? `<p class="sub">也有用，但沒有支援卡給：${d.none.j
 		const more = `<p class="all"><a href="#${e.course}-${S.style}">看${NAME[S.style][0]}的完整身距表 →</a></p>`, p = e.plan;
 		if (!p) return auto(e) + more;
 		const q = p.styles[S.style];
-		const chars = p.chars.filter(c => c.style == S.style).map(c => `<li><div class="ch"><b class="tier t${c.tier}">${c.tier}</b><strong>${c.name}</strong><span>${c.look}</span></div><p>${c.why}</p><p class="sub">${[c.own && `固有「${c.own}」${avg(find(skills!, c.own, ['unique'])).toFixed(2)} 身`, `台服 ${c.date}`].filter(Boolean).join('；')}</p>${(c.evo ?? []).map(n => `<p class="sub">進化「${n}」${avg(find(skills!, n, ['evo'])).toFixed(2)} 身${how[n] ? `<br>條件：${esc(how[n])}` : ''}</p>`).join('')}</li>`).join('');
-		return `<h3>${NAME[S.style].join('（')}）<em>${q.verdict}</em></h3><p>${q.why}</p>` + sections('固有', picks(q.inherit, INHERIT)) + sections('一般', [...picks(q.must, BASIC, true), ...picks(q.good.map(n => [n] as Pick), BASIC)]) + more
-			+ (chars && `<h4>角色</h4><p class="sub">進化條件用「；」分開的都要達成，「或」只要其中一個。</p><ul class="chars">${chars}</ul>`) + `<h4>能力值目標</h4><p>${q.stats}</p>` + support(e);
+		return `<h3>${NAME[S.style].join('（')}）<em>${q.verdict}</em></h3><p>${q.why}</p>` + charList(e) + useful(e) + sections('固有', picks(q.inherit, INHERIT)) + sections('一般', basics(e)) + more
+			+ `<h4>能力值目標</h4><p>${q.stats}</p>` + support(e);
 	}
 
 	function fetchRows() {
@@ -194,12 +231,14 @@ ${p ? `<h2>能力值目標</h2>${dl(p.stats)}${(p.tables ?? []).map(t => `<h2>${
 	}
 	const go = () => { fetchRows(); draw(); try { history.replaceState(null, '', '#' + S.id); } catch {} };
 	// 有人工攻略的場次先開最推薦的腳質
-	const open = (id: string) => { const e = EVENTS.find(x => x.id == id); if (e) { S.kind = e.kind; S.id = id; if (e.plan) S.style = e.plan.best; } };
+	const open = (id: string) => { const e = EVENTS.find(x => x.id == id); if (e) { S.kind = e.kind; S.id = id; S.char = 0; if (e.plan) S.style = e.plan.best; } };
 	root.addEventListener('click', x => {
 		const b = (x.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return;
 		const d = b.dataset;
 		if (d.kind && d.kind != S.kind) { open(EVENTS.find(e => e.kind == d.kind)!.id); go(); }
-		else if (d.gstyle) { S.style = d.gstyle as Style; go(); }
+		else if (d.gstyle) { S.style = d.gstyle as Style; S.char = 0; go(); }
+		// 只換下面那塊，畫面不跳
+		else if (d.char) { S.char = +d.char; root.querySelectorAll<HTMLElement>('[data-char]').forEach(x => x.setAttribute('aria-pressed', String(x == b))); root.querySelector('#char')!.innerHTML = charHtml(ev()); }
 	});
 	root.addEventListener('change', x => { const t = x.target as HTMLSelectElement; if (t.id == 'event') { open(t.value); go(); } });
 	info().then(x => { skills = x; draw(); }).catch(() => { failed = true; draw(); });

@@ -2,7 +2,7 @@
 import type { Info, Row } from '@source';
 import type { Event, Style } from './events';
 import { fits, reachable } from './fits';
-export type Card = { name: string, type: string, rare: number, date: string, v: number[], event: number[], hint: number[], est?: number, pick?: number[][][] };
+export type Card = { name: string, type: string, rare: number, date: string, v: number[], event: number[], hint: number[], est?: number, pick?: number[][][], lv?: { [id: string]: number } };
 export type Cards = { [id: string]: Card };
 type Skills = { [id: string]: Info };
 export type Got = { id: string, b: number, pt: number, sure: boolean, from: number[] };
@@ -73,12 +73,18 @@ export function sources(id: string, ids: number[], cards: { [id: string]: Card }
 	return out;
 }
 
-/** 順利時的花費：滿凸卡、每招都拿到一次提示（Lv＝1＋卡片加成，最多 5）；只有事件給的以 Lv1 算 */
-export function lowest(got: Got[], ids: number[], cards: { [id: string]: Card }) {
-	return Math.round(got.reduce((a, x) => {
-		const lv = ids.filter(c => cards[c].hint.some(h => series(String(h)) == series(x.id))).map(c => 1 + cards[c].v[1]);
-		return a + x.pt * [1, 0.9, 0.8, 0.7, 0.65, 0.6][lv.length ? Math.min(5, Math.max(...lv)) : 1];
-	}, 0));
+const LV = [1, 0.9, 0.8, 0.7, 0.65, 0.6];
+/** 這一階技能順利時的提示折扣：事件給的級數，加上滿凸卡提示一次（1＋卡片加成），最多 Lv5。金技的提示只看金技自己的 */
+const off = (id: string, ids: number[], cards: Cards, s: Skills) => {
+	const same = (n: number) => isGold(id, s) ? String(n) == id : series(String(n)) == series(id) && !(s[n] && isGold(String(n), s));
+	const event = ids.reduce((a, c) => a + Math.max(0, ...cards[c].event.filter(same).map(n => cards[c].lv?.[n] ?? 1)), 0), hint = Math.max(0, ...ids.filter(c => cards[c].hint.some(same)).map(c => 1 + cards[c].v[1]));
+	return LV[Math.min(5, event + hint)];
+};
+/** 一招分成幾步買：先白技，再升成金技（或◎）。每步的花費是順利時的價格 */
+export const tiers = (x: Got, ids: number[], cards: Cards, s: Skills) => { const w = base(x.id, s); return (w == x.id ? [w] : [w, x.id]).map(id => ({ id, cost: (s[id].sp || 0) * off(id, ids, cards, s) })); };
+/** 順利時的花費：滿凸卡、事件都拿到、每招都提示一次 */
+export function lowest(got: Got[], ids: number[], cards: Cards, s: Skills) {
+	return Math.round(got.reduce((a, x) => a + tiers(x, ids, cards, s).reduce((y, z) => y + z.cost, 0), 0));
 }
 
 /** PT 預算。用巴哈 LoH12 攻略（snA=15076）的三副卡組回推：全點完的實際花費約是原價 75%；精髓＋4 個繼承固有約 600；練到 7000 較充足 */
@@ -92,6 +98,31 @@ export function budget(got: Got[], factors: string[], s: Skills, value: (id: str
 	for (const x of all) if (cost(x) <= left) { left -= cost(x); take.push(x); } else drop.push(x);
 	return { cards, total, spare: PLAN.have - total, take: take.filter(x => !x.f).map(x => x.id), factors: take.filter(x => x.f).map(x => x.id), drop: drop.filter(x => !x.f).map(x => x.id) };
 }
+
+/** 身距表用：戰馬卡、種馬卡給得到的全部有效技能，各由哪些卡給。金技的白技另列一筆；種馬只能傳白技 */
+export function usable(war: number[], mine: Cards, stud: number[], studCards: Cards, s: Skills, gain: (id: string) => number) {
+	const out: { [id: string]: [number[], number[]] } = {}, add = (id: string, side: 0 | 1, c: number) => { if (gain(id) > 0.05 && !(out[id] ??= [[], []])[side].includes(c)) out[id][side].push(c); };
+	([[war, mine, 0], [stud, studCards, 1]] as const).forEach(([ids, cards, side]) => ids.forEach(c => [...cards[c].event, ...cards[c].hint].map(String).filter(n => s[n]).forEach(n => {
+		const white = ladder(n, s).find(x => !isGold(x, s));
+		if (isGold(n, s) && !side) add(n, side, c);
+		if (white) add(white, side, c);
+	})));
+	return Object.entries(out).map(([id, [a, b]]) => [id, a, b] as const);
+}
+/** 一場一種腳質的卡組整理：二選一選完、練得到的技能、缺口、種馬補得到的因子。打包和 tools/order.mjs 共用，兩邊才不會算出不同的東西。swap＝換過卡的六張 */
+export function lineup(e: Event, st: Style, cards: Cards, s: Skills, row: (id: string) => Row | undefined, swap?: number[]) {
+	const q = e.plan!.styles[st], gain = gainOf(s, row, e, st), main = (x: readonly (readonly [number, string, string, string?])[] = []) => x.filter(y => y[1] != '替換').map(y => y[0]);
+	const war = swap ?? main(q.deck), stud = main(q.stud), W = wants(q.deck), war1 = settleWar(war, cards, s, gain, W), mine = war1.cards, got = pool(war, mine, s, gain), G = gaps(got, s, gain);
+	const must = q.must.map(x => Object.keys(s).find(i => s[i].name == x[0] && s[i].cat == 'white')).filter((i): i is string => !!i && !G.includes(i)), aim = [...G, ...must], stud1 = settleStud(stud, cards, s, aim, gain, wants(q.stud));
+	return { gain, war, stud, W, war1, mine, got, G, must, aim, stud1, factors: G.filter(i => sources(i, stud, stud1.cards, s).length) };
+}
+/** 要排順序的技能：卡片給的（每招用各自的提示折扣，再整體調到平均 75%），加上種馬補得到的因子 */
+export function wares(x: ReturnType<typeof lineup>, s: Skills) {
+	const k = PLAN.real * x.got.reduce((a, g) => a + g.pt, 0) / lowest(x.got, x.war, x.mine, s);
+	return [...x.got.map(g => ({ f: false, t: tiers(g, x.war, x.mine, s).map(y => ({ id: y.id, cost: Math.round(Math.min(y.cost * k, s[y.id].sp || 0)) })) })), ...x.factors.map(id => ({ f: true, t: [{ id, cost: Math.round((s[id].sp || 0) * PLAN.factor) }] }))];
+}
+/** data/order.json 一個角色的結果。deck：這隻馬用的六張；swap：和共用卡組差在哪（own＝共用卡組有她本人所以一定要換，more／less＝多了、少了哪些技能）。take：照順序點的 [技能, 花費, 疊上去多幾身, 是不是因子]；drop：PT 不夠先放掉的，越前面越不划算，true＝只點白技就好；weak：單看很高、疊上去縮水的 [技能, 單獨幾身, 疊上去幾身, 花費] */
+export type Order = { name: string, look: string, total: number, take: [string, number, number, boolean][], drop: [string, boolean][], weak: [string, number, number, number][], deck: number[], swap: { out: number, in: number, up: number, own: boolean, more: string[], less: string[] }[] };
 
 /** 綠技：開跑就發動的能力值技能（圖示 10xxx）。發動得了才算，luck＝要看閘位、人氣或對手的 */
 export type Green = { id: string, name: string, luck: string };

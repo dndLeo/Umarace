@@ -4,11 +4,12 @@ import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { jobs } from './order.mjs';
 const read = f => fs.readFileSync(f, 'utf8'), write = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
 const courses = JSON.parse(read('data/courses.json')), results = Object.fromEntries(Object.keys(courses).map(c => [c, read(`data/results/${c}.json`)]));
 
-await build({ stdin: { contents: `export { PREPARED } from './src/core'; export * from './src/skillinfo'; export * from './src/pack'; export { EVENTS } from './src/events'; export * from './src/deck'; export { default as cards } from './data/cards.json'; export { default as skills } from './data/skills.json';`, resolveDir: '.' }, bundle: true, format: 'esm', outfile: 'node_modules/.cache/info.mjs', logLevel: 'error' });
-const { PREPARED, infoOf, altsOf, skills, pack, unpack, KEYS, EVENTS, cards, pool, settleWar, settleStud, wants, gaps, sources, gainOf, steady, budget, lowest, TYPE, greens, greenScore, gives, startIds, BASE, LIKE, MOVE } = await import('../node_modules/.cache/info.mjs');
+await build({ stdin: { contents: `export { PREPARED } from './src/core'; export * from './src/skillinfo'; export * from './src/pack'; export { EVENTS } from './src/events'; export * from './src/deck'; export { seats, passes } from './src/fits'; export { default as cards } from './data/cards.json'; export { default as skills } from './data/skills.json';`, resolveDir: '.' }, bundle: true, format: 'esm', outfile: 'node_modules/.cache/info.mjs', logLevel: 'error' });
+const info = await import('../node_modules/.cache/info.mjs'), { PREPARED, infoOf, altsOf, skills, pack, unpack, KEYS, EVENTS, cards, pool, settleWar, settleStud, wants, gaps, sources, gainOf, steady, budget, lowest, TYPE, usable, greens, greenScore, gives, startIds, BASE, LIKE, MOVE } = info;
 const ids = Object.keys(PREPARED), packed = {};
 for (const [c, text] of Object.entries(results)) {
   const r = JSON.parse(text); packed[c] = pack(r, ids);
@@ -48,14 +49,33 @@ for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {
   const green = c => greens(c, c.length == 1 ? { [c[0]]: own(c[0]) } : mine, skills, e, st, courses[e.course]), show = c => green(c).map(x => [x.name, x.luck]), starts = c => startIds(st, courses[e.course].distance).filter(i => gives(own(c), i)).map(i => skills[i].name), who = (list, i) => list.filter(c => gives(own(c), i)).map(c => `${cards[c].name}（${TYPE[cards[c].type]}）`), day = e.est.replace(/\/(\d)(?!\d)/g, '/0$1').replaceAll('/', '-');
   const rich = Object.keys(cards).map(Number).filter(c => cards[c].date < day).map(c => [c, green([c])]).filter(x => x[1].length >= 3 || x[1].filter(y => !y.luck).length >= 2).sort((a, b) => greenScore(b[1], i => row(i)?.b ?? 0) - greenScore(a[1], i => row(i)?.b ?? 0) || b[0] - a[0]).slice(0, 6);
   decks[e.id + st] = {
-    green: { cards: Object.fromEntries(all.map(c => [c, [show([c]), starts(c)]])), war: show(war), base: [row(BASE)?.b ?? 0, who(war, BASE)], like: [row(LIKE)?.b ?? 0, who(war, LIKE)], move: MOVE.map(i => [skills[i].name, who(war, i), who([...q.deck, ...q.stud ?? []].map(id).filter((c, k, a) => !war.includes(c) && a.indexOf(c) == k), i)]), rich: rich.map(([c]) => [cards[c].name, TYPE[cards[c].type], cards[c].rare == 2 ? 'SR' : 'SSR', show([c]), starts(c)]) },
+    green: { cards: Object.fromEntries(all.map(c => [c, [show([c]), starts(c)]])), war: show(war), base: [row(BASE)?.b ?? 0, who(war, BASE)], like: [row(LIKE)?.b ?? 0, who(war, LIKE)], move: MOVE.map(i => [skills[i].name, who(war, i), who([...q.deck, ...q.stud ?? []].map(id).filter((c, k, a) => !war.includes(c) && a.indexOf(c) == k), i)]), rich: rich.map(([c]) => [c, cards[c].name, TYPE[cards[c].type], cards[c].rare == 2 ? 'SR' : 'SSR', show([c]), starts(c)]) },
     gold: got.filter(x => table[x.id].cat == 'gold').map(x => [table[x.id].name, Math.max(0, ...skills[x.id].alternatives.flatMap(a => a.effects.filter(f => f.type == 9 && f.target == 1).map(f => f.modifier / 100)))]),
-    pt: [got.length, pt, lowest(got, war, mine)], first: got.map(x => [x, steady(table, row, x.id) / x.pt]).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => table[x[0].id].name),
-    plan: [false, true].map(sharp => { const b = budget(got, G.filter(i => from(i).length), table, i => steady(table, row, i), sharp); return { ...b, take: b.take.length, factors: b.factors.map(i => table[i].name), drop: b.drop.map(i => table[i].name) }; }),
+    pt: [got.length, pt, lowest(got, war, mine, table)],
+    plan: [false, true].map(sharp => { const b = budget(got, G.filter(i => from(i).length), table, i => steady(table, row, i), sharp); return { ...b, take: b.take.length, factors: undefined, drop: undefined }; }),
     cards: Object.fromEntries(all.map(c => [c, [cards[c].name, TYPE[cards[c].type], cards[c].rare == 2 ? 'SR' : 'SSR', cards[c].date, cards[c].v, cards[c].est ?? 0]])), give: Object.fromEntries(all.map(c => [c, best(c)])), choose: { deck: choose(q.deck, c => solo[c], i => gain(i) > 0 || Object.values(W).includes(skills[i].name)), stud: choose(q.stud ?? [], studOf, i => aim.some(g => g.slice(0, 5) == i.slice(0, 5))) },
+    all: usable(war, mine, stud, stud1.cards, table, gain).map(([i, a, b]) => [i, a.map(c => cards[c].name).join('、'), b.map(c => cards[c].name).join('、')]),
     factors: [...G, ...must].filter(i => from(i).length).sort((a, b) => gain(b) - gain(a)).slice(0, 12).map(i => [i, from(i).sort((a, b) => b.gold - a.gold).map(x => [x.card, x.gold])]), none: G.filter(i => !any(i)).slice(0, 4).map(i => `${table[i].name}（${gain(i).toFixed(2)}）`)
   };
 }
+// 每個角色的技能順序是 tools/order.mjs 先算好的；攻略或身距改過就提醒重算
+const order = {}, saved = JSON.parse(read('data/order.json')), old = new Set();
+if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.parse(results[e.course]))) {
+  const x = saved[j.key]?.find(y => y.name == j.name && y.look == j.look), n = i => table[i].name;
+  if (!x) { wrong.push(`${j.key} ${j.name} 沒有技能順序，先跑 node tools/order.mjs ${j.key.match(/^[a-z]+\d+/)[0]}`); continue; }
+  if (x.sign != j.sign) old.add(j.key.match(/^[a-z]+\d+/)[0]);
+  const show = ([i,,, f]) => n(i) + (f ? '（因子）' : '');
+  (order[j.key] ??= []).push({ name: x.name, look: x.look, first: x.take.slice(0, 10).map(show), next: x.take.slice(10, Math.max(10, x.take.length - 6)).map(show), last: x.take.slice(Math.max(10, x.take.length - 6)).reverse().map(show), skip: x.drop.map(([i, w]) => n(i) + (w ? '（點到前一階就好）' : '')), deck: x.deck.map(c => [c, cards[c].name, TYPE[cards[c].type], x.swap.some(w => w.in == c)]), swap: x.swap.map(w => ({ out: cards[w.out].name, in: cards[w.in].name, day: cards[w.in].date, est: cards[w.in].est ?? 0, up: w.up, own: w.own, more: w.more.map(n), less: w.less.map(n) })), weak: x.weak.slice(0, 3).map(([i, b, u, c]) => [n(i), b, u, c]) });
+}
+// 攻略寫要拿、每個角色的試算卻都不用點，多半是文字沒跟著改
+for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {})) for (const [n, why] of q.must) if (order[e.id + st]?.every(x => x.skip.some(k => k.split('（')[0] == n)) && !/有剩 PT|不急|就不用/.test(why)) console.warn('推薦技能試算後不用點', e.id, st, n);
+// 推薦角色的頭像：網站版分開放，單檔版直接塞進去
+const icons = JSON.parse(read('data/icons.json'));
+for (const e of EVENTS) for (const c of e.plan?.chars ?? []) if (!icons[`${c.name}|${c.look}`]) console.warn('沒有頭像，請跑 tools/icons.py', e.id, c.name, c.look);
+const used = [...new Set([...Object.values(decks).flatMap(d => [...Object.keys(d.cards).map(Number), ...d.green.rich.map(x => x[0])]), ...Object.values(order).flat().flatMap(x => x.deck.map(y => y[0]))])].sort(), blank = used.filter(c => !icons[c]);
+write('node_modules/.cache/cards-used.json', JSON.stringify(used));
+if (blank.length) console.warn('沒有卡圖，請跑 tools/icons.py 再打包', blank.join(' '));
+if (old.size) console.warn('技能順序過期，請跑 node tools/order.mjs', [...old].join(' '));
 // 台服攻略不該留日文；來源名稱與台服還沒有譯名的角色除外
 for (const e of EVENTS) if (e.plan) {
   const kana = JSON.stringify({ ...e.plan, sources: 0, chars: e.plan.chars.map(c => ({ ...c, name: 0, look: 0 })) }).match(/[^"，。、]*[ぁ-んァ-ヶ][^"，。、]*/g);
@@ -66,18 +86,18 @@ const version = createHash('sha1').update(Object.values(files).join('')).digest(
 
 // 頁面只需要賽道的外觀資料
 const slim = Object.fromEntries(Object.entries(courses).map(([k, { courseSetStatus, ...c }]) => [k, { ...c, courseSetStatus, straights: c.straights.slice(-1) }]));
-const bundle = (source, define = {}) => build({
+const bundle = (source, icon, define = {}) => build({
   entryPoints: ['src/main.ts'], bundle: true, minify: true, format: 'iife', target: 'es2021', charset: 'utf8', write: false, define, logLevel: 'error', alias: { '@source': `./src/source-${source}.ts` },
-  plugins: [{ name: 'courses', setup(b) { b.onResolve({ filter: /^virtual:/ }, a => ({ path: a.path.slice(8), namespace: 'v' })); b.onLoad({ filter: /.*/, namespace: 'v' }, a => ({ contents: JSON.stringify({ courses: slim, decks, how }[a.path]), loader: 'json' })); } }]
+  plugins: [{ name: 'courses', setup(b) { b.onResolve({ filter: /^virtual:/ }, a => ({ path: a.path.slice(8), namespace: 'v' })); b.onLoad({ filter: /.*/, namespace: 'v' }, a => ({ contents: JSON.stringify({ courses: slim, decks, how, order, icons: Object.fromEntries(Object.entries(icons).map(([k, i]) => [k, icon(i)])) }[a.path]), loader: 'json' })); } }]
 }).then(r => r.outputFiles[0].text);
 const page = (js, head = '') => read('src/index.html').replace('/*CSS*/', () => read('src/style.css')).replace('<!--JS-->', () => js).replace('</head>', () => head + '</head>');
 
-const app = await bundle('files', { VERSION: JSON.stringify(version) }), av = createHash('sha1').update(app).digest('hex').slice(0, 8);
+const app = await bundle('files', i => `icons/${i}.webp`, { VERSION: JSON.stringify(version) }), av = createHash('sha1').update(app).digest('hex').slice(0, 8);
 fs.rmSync('dist-single', { recursive: true, force: true });
 fs.rmSync('dist', { recursive: true, force: true });
 write('dist/index.html', page(`<script src="app.js?v=${av}"></script>`, `<link rel="preload" as="script" href="app.js?v=${av}"><link rel="preload" as="script" href="data/skills.js?v=${version}">`));
-write('dist/app.js', app);
+write('dist/app.js', app); fs.cpSync('data/icons', 'dist/icons', { recursive: true });
 for (const [k, v] of Object.entries(files)) write(`dist/data/${k}.js`, `UMA[${JSON.stringify(k)}]=${v}`);
 const inline = Object.entries(files).map(([k, v]) => `${JSON.stringify(k)}:${v}`).join(',');
-write('dist-single/賽馬娘攻略.html', page(`<script>${`var UMA={${inline}};${await bundle('single')}`.replace(/<\/script/gi, '<\\/script')}</script>`));
+write('dist-single/賽馬娘攻略.html', page(`<script>${`var UMA={${inline}};${await bundle('single', i => `data:image/webp;base64,${fs.readFileSync(`data/icons/${i}.webp`, 'base64')}`)}`.replace(/<\/script/gi, '<\\/script')}</script>`));
 console.log('版本', version, Object.entries({ 頁面: 'dist/index.html', 程式: 'dist/app.js', 技能: 'dist/data/skills.js', 細節: 'dist/data/details.js', 東京2400: 'dist/data/10606.js', 單檔版: 'dist-single/賽馬娘攻略.html' }).map(([n, f]) => `${n} ${(fs.statSync(f).size / 1024).toFixed(0)}KB`).join('，'));
