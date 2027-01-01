@@ -1,14 +1,14 @@
 // 技能配置推薦的試算：一組技能「期望」快幾身。和 core.ts 的身距表不同，表上假設條件都成立，這裡把不會發動的機會也算進去：
-// 每次抽一個常跑的名次、發動位置，再照機率決定這招有沒有發動（智力發動率、閘位、人氣、要先發動幾個技能），整套疊在一起跑，40 次的平均就是期望值。
+// 每次抽一個常跑的名次、發動位置，再照機率決定這招有沒有發動（智力發動率、閘位、人氣、要先發動幾個技能），整套疊在一起跑，100 次的平均就是期望值。
 // 對手擋路、被超越這類量不到機率的，照樣假設成立。在 Worker 裡跑，打包成一段文字（UMA.odds），由 planner.ts 用 Blob 開啟。
 import { Bench, spread, Style, SKILLS } from './core';
 import { NoopHpPolicy } from '../engine/HpPolicy';
 import { RaceSolver } from '../engine/RaceSolver';
 import { getParser } from '../engine/ConditionParser';
 import { buildSkillData, conditionsWithActivateCountsAsRandom } from '../engine/RaceSolverBuilder';
-import type { Setup, Needs } from './solver';
+import { DRAWS, Setup, Needs } from './solver';
 
-const STAT = { speed: 1850, stamina: 1400, power: 1700, guts: 1600, wisdom: 1300 }, N = 40;   // 和 tools/order.mjs 相同
+const STAT = { speed: 1850, stamina: 1400, power: 1700, guts: 1600, wisdom: 1300 };   // 和 tools/order.mjs 相同
 const MID = { int32: () => 0x80000000, random: () => 0.5, uniform: (n: number) => Math.floor(n / 2) };
 const parser = getParser(conditionsWithActivateCountsAsRandom);
 /** 發動率 100 − 9000 ÷ 智力（%），固有一定發動；出遲機率 20%；焦躁機率照智力公式 */
@@ -36,7 +36,7 @@ function need(id: string): [number, number, number] | null {
 	const m = /activate_count_(start|middle|end_after|later_half|all)>=(\d+)/.exec(raw[0].join('&'))!; return [...SPAN[m[1]], +m[2]];
 }
 
-export function judge(job: Setup) {
+export function judge(job: Setup, N = DRAWS) {
 	const B = new Bench(job.course, job.style as Style, STAT), D = B.course.distance, unique = new Set(job.own);
 	type Ready = { order: number[], fires: boolean[], need: [number, number, number] | null, list: { x: any, r: any[] }[] };
 	const made = new Map<string, Ready>(), seat = (k: number) => job.seat[(k * 7 + 3) % N * job.seat.length / N | 0];

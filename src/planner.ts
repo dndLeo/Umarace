@@ -53,7 +53,7 @@ export function plannerView(root: HTMLElement) {
 <section id="p-team"></section><section id="p-list" class="box"></section>
 <section id="p-go" class="box"><div class="go"><label>剩餘 PT<input id="p-pt" type="number" inputmode="numeric" min="1" max="30000" step="1" placeholder="例如 7000" value="${esc(S.pt)}"></label><label class="tick"><input id="p-sharp" type="checkbox"${S.sharp ? ' checked' : ''}>有切者</label><button type="button" id="p-ok" class="main">確認</button></div><p id="p-note" class="sub" role="status"></p></section>
 <section id="p-out" aria-live="polite"></section>
-<footer><p>推薦的是<b>期望身距</b>最高的點法：整套技能一起跑 40 次，每次照機率決定技能有沒有發動（智力發動率、常跑的名次、閘位、人氣、要先發動幾個技能），再把快幾身平均。被擋住、超越對手這類算不出機率的條件假設成立。</p><p>試算用速 1850／耐 1400／力 1700／根 1600／智 1300，適性全 A、絕好調，耐力視為足夠。回復技、降速技算不出自己快幾身，需要就按「必點」，會先扣掉它的 PT。自帶金技的進化條件當作都達成。</p></footer>
+<footer><p>推薦的是<b>期望身距</b>最高的點法：整套技能一起跑 100 次，每次照機率決定技能有沒有發動（智力發動率、常跑的名次、閘位、人氣、要先發動幾個技能），再把快幾身平均。被擋住、超越對手這類算不出機率的條件假設成立。</p><p>試算用速 1850／耐 1400／力 1700／根 1600／智 1300，適性全 A、絕好調，耐力視為足夠。回復技、降速技算不出自己快幾身，需要就按「必點」，會先扣掉它的 PT。自帶金技的進化條件當作都達成。</p></footer>
 <dialog id="p-box"></dialog>`;
 	}
 
@@ -181,7 +181,7 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 		} catch (x) { if (me != run) return; console.error(x); halt(); busy = false; note(); out.innerHTML = '<p class="lead">這次沒有算完，請再按一次確認。</p>'; }
 	}
 	function show(p: Plan, list: (Ware & { line: Line })[], idle: Line[]) {
-		const up = (v: number) => `${v < 0.005 ? '±0' : '+' + v.toFixed(2)} 身`, fast = (i: string) => ['accel', 'both'].includes(table[p.turn[i] ?? i]?.eff), part: { [k: string]: string[] } = { fast: [], slow: [] }, lv = list.map(() => 0), fixed = { n: 0, pt: 0 };
+		const up = (v: number) => `${v < 0.0005 ? '+0' : v < 0.01 ? '不到 0.01' : '+' + v.toFixed(2)} 身`, fast = (i: string) => ['accel', 'both'].includes(table[p.turn[i] ?? i]?.eff), part: { [k: string]: string[] } = { fast: [], slow: [] }, lv = list.map(() => 0), fixed = { n: 0, pt: 0 };
 		for (const [i, n, c, v] of p.steps) {
 			// 玩家自己指定必點的不用再推薦，只算進花費和總馬身
 			if (lv[i] < list[i].floor) { fixed.n++; fixed.pt += c; lv[i] = n; continue; }
@@ -192,7 +192,7 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 		}
 		const block = (name: string, l: string[]) => l.length ? `<h3>${name}</h3><ul class="sk">${l.join('')}</ul>` : '', left = +S.pt - p.spent;
 		const rest = [...p.rest].sort((a, b) => b[1] - a[1]).map(([i, v, c]) => `<li>${esc(nameOf(list[i].t[list[i].t.length - 1].id))}<span class="ac">${num(c)} PT<b>${up(v)}</b></span></li>`), skip = idle.map(l => `<li>${esc(label(l))}<small>（${esc(useless(l))}）</small></li>`);
-		$('#p-out').innerHTML = `<div class="box"><h2>推薦點法</h2><dl class="sum"><div><dt>期望</dt><dd>${p.total.toFixed(2)}<small>身</small></dd></div><div><dt>花費</dt><dd>${num(p.spent)}<small>PT</small></dd></div><div><dt>剩下</dt><dd>${num(left)}<small>PT</small></dd></div></dl>${fixed.n ? `<p class="sub">花費已包含你指定必點的 ${fixed.n} 招，共 ${num(fixed.pt)} PT。</p>` : ''}${block('加速度技能', part.fast)}${block('速度技能', part.slow)}${p.steps.length ? '' : '<p class="sub">這些 PT 不夠點任何有用的技能。</p>'}
+		$('#p-out').innerHTML = `<div class="box"><h2>推薦點法</h2><dl class="sum"><div><dt>期望</dt><dd>${p.total.toFixed(2)}<small>身</small></dd></div><div><dt>花費</dt><dd>${num(p.spent)}<small>PT</small></dd></div><div><dt>剩下</dt><dd>${num(left)}<small>PT</small></dd></div></dl><p class="sub">清單裡這場有用的技能全部點完要 ${num(sum(list.flatMap(w => w.t.map(x => x.cost))))} PT。</p>${fixed.n ? `<p class="sub">花費已包含你指定必點的 ${fixed.n} 招，共 ${num(fixed.pt)} PT。</p>` : ''}${block('加速度技能', part.fast)}${block('速度技能', part.slow)}${p.steps.length ? '' : '<p class="sub">這些 PT 不夠點任何有用的技能。</p>'}
 ${rest.length || skip.length ? `<details class="more"><summary>沒點的技能（${rest.length + skip.length}）</summary>${rest.length ? `<p class="sub">數字是照上面點完後，再加這一招會多幾身。</p><ul class="sk">${rest.join('')}</ul>` : ''}${skip.length ? `<h3>這場不算身距的</h3><ul class="sk">${skip.join('')}</ul>` : ''}</details>` : ''}</div>`;
 	}
 
