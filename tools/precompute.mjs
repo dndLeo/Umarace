@@ -29,7 +29,7 @@ if (process.argv[2] == null) {
         const r = B.measure(id);
         if (!r || r.hi < 0.01) continue;
         const v = [r2(r.b), r2(r.lo), r2(r.hi)];
-        rows[id] = v[1] == v[2] ? [v[0]] : v;   // 位置不影響結果的只存一個數字
+        rows[id] = r2(r.x ?? 0) ? [...v, r2(r.x)] : v[1] == v[2] ? [v[0]] : v;   // [平均, 最差, 最好, 智力係數每多 1 多幾身]；位置不影響結果的只存一個數字
       }
     }
     fs.writeFileSync(file, JSON.stringify(res));

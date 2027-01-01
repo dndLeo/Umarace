@@ -8,15 +8,16 @@ import { RaceSolver } from '../engine/RaceSolver';
 import { getParser } from '../engine/ConditionParser';
 import { ImmediatePolicy, RandomPolicy, StraightRandomPolicy, AllCornerRandomPolicy } from '../engine/ActivationSamplePolicy';
 import { buildBaseStats, buildAdjustedStats, buildSkillData, conditionsWithActivateCountsAsRandom, Perspective } from '../engine/RaceSolverBuilder';
+import { WIS, wisCoef } from './wis';
 import skills from '../data/skills.json';
 export const SKILLS: any = skills;
 
-export const STATS = { speed: 1800, stamina: 1300, power: 1300, guts: 1200, wisdom: 1200 };
+export const STATS = { speed: 1800, stamina: 1300, power: 1300, guts: 1200, wisdom: WIS };
 export const SAMPLES = 20;
-const M_PER_BASHIN = 2.5, DT = 1 / 15;
+const WIS_HIGH = wisCoef(1600), M_PER_BASHIN = 2.5, DT = 1 / 45;   // 遊戲是 1/15 秒一格；切細是為了避免換階段剛好卡在格子前後，整批技能一起偏 0.1 身
 export const STYLES = { nige: Strategy.Nige, senkou: Strategy.Senkou, sasi: Strategy.Sasi, oikomi: Strategy.Oikomi, oonige: Strategy.Oonige };
 export type Style = keyof typeof STYLES;
-export interface Row { id: string, b: number, lo: number, hi: number, rival: boolean, premise: boolean, debuff: boolean }
+export interface Row { id: string, b: number, lo: number, hi: number, x?: number, rival: boolean, premise: boolean, debuff: boolean }
 
 // 隨機全部固定在中位數 ⇒ 同條件永遠同結果，兩趟的差只來自技能
 const MID = { int32: () => 0x80000000, random: () => 0.5, uniform: (n: number) => Math.floor(n / 2) };
@@ -103,9 +104,10 @@ const PACER_SKILLS = (): any[] => [3.0, 1.2].map((d, i) => ({
 const parser = getParser(conditionsWithActivateCountsAsRandom);
 
 export class Bench {
-	memo = new Map<string, Row>(); pacer: any = null; course: any; base: any; horse: any; params: any; whole: RegionList; time0: number; spurt: number;
+	memo = new Map<string, Row>(); pacer: any = null; course: any; base: any; horse: any; params: any; whole: RegionList; time0: number; spurt: number; coef: number;
 	constructor(courseId: number, style: Style, stats = STATS) {
 		this.course = CourseHelpers.getCourse(courseId);
+		this.coef = wisCoef(stats.wisdom);
 		this.params = { mood: 2, groundCondition: 1, weather: 1, season: 1, time: 2, grade: 100, popularity: 1 };
 		this.base = buildBaseStats({ ...stats, strategy: STYLES[style], distanceAptitude: 'A', surfaceAptitude: 'A', strategyAptitude: 'A' }, 2);
 		this.horse = buildAdjustedStats(this.base, this.course, 1);
@@ -119,9 +121,9 @@ export class Bench {
 	}
 	get perSec() { return this.spurt / M_PER_BASHIN; }
 
-	run(pending: any[]) {
+	run(pending: any[], wis = this.coef) {
 		const pacer = this.pacer && new RaceSolver({ horse: this.pacer, course: this.course, hp: NoopHpPolicy, skills: PACER_SKILLS(), rng: MID });
-		const s = new RaceSolver({ pacer, horse: this.horse, course: this.course, hp: NoopHpPolicy, skills: pending, rng: MID });
+		const s = new RaceSolver({ pacer, horse: this.horse, course: this.course, hp: NoopHpPolicy, skills: pending, rng: MID, wisCoef: wis });
 		const D = this.course.distance;
 		let prev = 0;
 		while (s.pos < D) { prev = s.pos; s.step(DT); }
@@ -137,21 +139,25 @@ export class Bench {
 		if (!sd.length) return null;
 		// 條件與效果完全相同的技能結果也相同，直接沿用（引擎對少數 id 有特例，那些不沿用）
 		const sk = (skills as any)[id], raw = JSON.stringify(sk.alternatives);
-		const key = /accumulatetime|corner_random/.test(raw) || sk.rarity > 2 && sk.rarity < 6 || sk.cat == 'inherit' ? '' : raw + (sk.rarity == 6) + p.debuff;
+		const key = /accumulatetime|corner_random/.test(raw) || sk.rarity > 2 && sk.rarity < 6 || sk.cat == 'inherit' ? '' : raw + (sk.rarity == 6) + (sk.rarity > 1) + p.debuff;
 		const hit = key && this.memo.get(key);
 		if (hit) return { ...hit, id, ...p };
 		const pos = sd.map((x: any) => spread(x.samplePolicy, x.regions));
 		const n = Math.max(...pos.map(x => x.length));
-		const gains: number[] = [];
+		// 智力加成：同一個位置用智力 1600 再跑一次，換算成「係數每多 1 多幾身」
+		const wis = !p.debuff && sk.rarity > 1 && sk.alternatives.some((a: any) => a.effects.some((e: any) => e.target == 1 && e.modifier > 0 && (e.type == 27 || e.type == 22)));
+		const gains: number[] = []; let extra = 0;
 		for (let k = 0; k < n; ++k) {
-			const r = this.run(sd.map((x: any, i: number) => ({
+			const made = () => sd.map((x: any, i: number) => ({
 				skillId: id, perspective: x.perspective, rarity: x.rarity, extraCondition: x.extraCondition,
 				effects: x.effects.slice(), trigger: pos[i][Math.floor(k * pos[i].length / n)]
-			})));
+			}));
+			const r = this.run(made());
+			if (wis) extra += (r.time - this.run(made(), WIS_HIGH).time) * this.perSec / (WIS_HIGH - this.coef);
 			gains.push((this.time0 - r.time) * this.perSec * (p.debuff ? -1 : 1));
 		}
 		const b = gains.reduce((a, x) => a + x, 0) / n;
-		const row = { id, b, lo: Math.min(...gains), hi: Math.max(...gains), ...p };
+		const row = { id, b, lo: Math.min(...gains), hi: Math.max(...gains), ...(wis ? { x: extra / n } : {}), ...p };
 		if (key) this.memo.set(key, row);
 		return row;
 	}

@@ -5,6 +5,7 @@ import { CourseData, CourseHelpers, Phase } from './CourseData';
 import { Region } from './Region';
 import { PRNG, Rule30CARng } from './Random';
 import type { HpPolicy } from './HpPolicy';
+import { wisPhase } from '../src/wis';  // [攻略網]
 
 namespace Speed {
 	export const StrategyPhaseCoefficient = Object.freeze([
@@ -208,6 +209,7 @@ export class RaceSolver {
 	phase: Phase
 	nextPhaseTransition: number
 	activeTargetSpeedSkills: ActiveSkill[]
+	wisCoef: number  // [攻略網] 智力超過 1200 的提速加成係數，見 src/wis.ts
 	activeCurrentSpeedSkills: (ActiveSkill & {naturalDeceleration: boolean})[]
 	activeAccelSkills: ActiveSkill[]
 	pendingSkills: PendingSkill[]
@@ -259,8 +261,10 @@ export class RaceSolver {
 		hp: HpPolicy,
 		pacer?: RaceSolver,
 		onSkillActivate?: (s: RaceSolver, skillId: string, perspective: Perspective) => void,
-		onSkillDeactivate?: (s: RaceSolver, skillId: string, perspective: Perspective) => void
+		onSkillDeactivate?: (s: RaceSolver, skillId: string, perspective: Perspective) => void,
+		wisCoef?: number
 	}) {
+		this.wisCoef = params.wisCoef || 0;
 		// clone since green skills may modify the stat values
 		this.horse = Object.assign({}, params.horse);
 		this.course = params.course;
@@ -657,6 +661,8 @@ export class RaceSolver {
 	}
 
 	activateSkill(s: PendingSkill) {
+		// [攻略網] 智力加成：只有固有、進化、金技的提速效果；白技和繼承（rarity 1）沒有。引擎的 phase 只到 2，最終衝刺階段用位置判斷
+		const up = this.wisCoef && s.rarity > 1 && s.perspective == Perspective.Self ? 1 + this.wisCoef * wisPhase(this.horse.strategy, this.pos / this.course.distance) : 1;
 		// sort so that the ExtendEvolvedDuration effect always activates after other effects, since it shouldn't extend the duration of other
 		// effects on the same skill
 		s.effects.sort((a,b) => +(a.type == 42) - +(b.type == 42)).forEach(ef => {
@@ -692,8 +698,9 @@ export class RaceSolver {
 				this.startDelay = ef.modifier;
 				break;
 			case SkillType.TargetSpeed:
-				this.modifiers.targetSpeed.add(ef.modifier);
-				this.activeTargetSpeedSkills.push({skillId: s.skillId, perspective: s.perspective, durationTimer: this.getNewTimer(-scaledDuration), modifier: ef.modifier});
+				const ts = ef.modifier > 0 ? ef.modifier * up : ef.modifier;
+				this.modifiers.targetSpeed.add(ts);
+				this.activeTargetSpeedSkills.push({skillId: s.skillId, perspective: s.perspective, durationTimer: this.getNewTimer(-scaledDuration), modifier: ts});
 				break;
 			case SkillType.ModifyKakariChance:
 				this.modifiers.kakariChance += ef.modifier / 100.0;
@@ -704,9 +711,10 @@ export class RaceSolver {
 				break;
 			case SkillType.CurrentSpeed:
 			case SkillType.CurrentSpeedWithNaturalDeceleration:
-				this.modifiers.currentSpeed.add(ef.modifier);
+				const cs = ef.modifier > 0 && ef.type == SkillType.CurrentSpeedWithNaturalDeceleration ? ef.modifier * up : ef.modifier;
+				this.modifiers.currentSpeed.add(cs);
 				this.activeCurrentSpeedSkills.push({
-					skillId: s.skillId, perspective: s.perspective, durationTimer: this.getNewTimer(-scaledDuration), modifier: ef.modifier,
+					skillId: s.skillId, perspective: s.perspective, durationTimer: this.getNewTimer(-scaledDuration), modifier: cs,
 					naturalDeceleration: ef.type == SkillType.CurrentSpeedWithNaturalDeceleration
 				});
 				break;

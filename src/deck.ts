@@ -2,7 +2,7 @@
 import type { Info, Row } from '@source';
 import type { Event, Style } from './events';
 import { fits, reachable } from './fits';
-export type Card = { name: string, type: string, rare: number, date: string, event: number[], hint: number[], est?: number };
+export type Card = { name: string, type: string, rare: number, date: string, v: number[], event: number[], hint: number[], est?: number };
 type Skills = { [id: string]: Info };
 export type Got = { id: string, b: number, pt: number, sure: boolean, from: number[] };
 export const TYPE: { [k: string]: string } = { speed: '速', stamina: '耐', power: '力', guts: '意', intelligence: '智', friend: '友人', group: '團隊' };
@@ -52,6 +52,14 @@ export function sources(id: string, ids: number[], cards: { [id: string]: Card }
 		if (o) { o.gold ||= gold; o.sure ||= sure; } else out.push({ card: c, gold, sure });
 	}
 	return out;
+}
+
+/** 順利時的花費：滿凸卡、每招都拿到一次提示（Lv＝1＋卡片加成，最多 5）；只有事件給的以 Lv1 算 */
+export function lowest(got: Got[], ids: number[], cards: { [id: string]: Card }) {
+	return Math.round(got.reduce((a, x) => {
+		const lv = ids.filter(c => cards[c].hint.some(h => series(String(h)) == series(x.id))).map(c => 1 + cards[c].v[1]);
+		return a + x.pt * [1, 0.9, 0.8, 0.7, 0.65, 0.6][lv.length ? Math.min(5, Math.max(...lv)) : 1];
+	}, 0));
 }
 
 /** PT 預算。用巴哈 LoH12 攻略（snA=15076）的三副卡組回推：全點完的實際花費約是原價 75%；精髓＋4 個繼承固有約 600；練到 7000 較充足 */

@@ -3,12 +3,12 @@ import { courses, info, load, Row, Info } from '@source';
 import { VENUE } from './text';
 import { EVENTS, Event, Style, Pick } from './events';
 import decks from 'virtual:decks';
+import how from 'virtual:how';
 import type { CardPick } from './events';
 import { fits, rankRange, runners } from './fits';
 
 const NAME: {[k: string]: [string, string]} = { nige: ['逃', '領頭'], senkou: ['先', '前列'], sasi: ['差', '居中'], oikomi: ['追', '後追'] };
 const KIND = { cm: '冠軍聯賽 CM', loh: 'LoH 群英聯賽' };
-const of = (list: string[], v: number) => v ? list[v] : '隨機';
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 
 export const place = (c: any) => `${VENUE[c.raceTrackId]} ${c.surface == 1 ? '草地' : '沙地'} ${c.distance}m${['', '', '・內', '・外', '・外→內'][c.course]}`;
@@ -107,18 +107,19 @@ export function guideView(root: HTMLElement) {
 
 	// 支援卡清單：分級、理由、給的好技能、上線狀態
 	const cardList = (id: string, list: CardPick[], start: string) => `<ul class="chars">${list.map(([c, use, why]) => {
-		const d = decks[id], [name, type, rare, date] = d.cards[c];
-		return `<li><div class="ch"><b class="use u${['必備', '優先', '自由', '替換'].indexOf(use)}">${use}</b><strong>${name}</strong><span>${type}・${rare}</span></div><p>${why}</p><p class="sub">${[d.give[c].length ? d.give[c].join('、') : '', date > start ? `<b class="soon">台服 ${date} 才上線</b>` : `台服 ${date} 已上線`].filter(Boolean).join('；')}</p></li>`;
+		const d = decks[id], [name, type, rare, date, [like, lv, rate, pt]] = d.cards[c];
+		return `<li><div class="ch"><b class="use u${['必備', '優先', '自由', '替換'].indexOf(use)}">${use}</b><strong>${name}</strong><span>${type}・${rare}</span></div><p>${why}</p>${like || lv || pt ? `<p class="sub">滿凸：得意率 ${like}、提示 Lv+${lv}、提示率 +${rate}%、技能 PT +${pt}</p>` : ''}<p class="sub">${[d.give[c].length ? d.give[c].join('、') : '', date > start ? `<b class="soon">台服 ${date} 才上線</b>` : `台服 ${date} 上線`].filter(Boolean).join('；')}</p></li>`;
 	}).join('')}</ul>`;
 	function support(e: Event) {
 		const q = e.plan!.styles[S.style], key = e.id + S.style, d = decks[key], start = e.est.replace(/\/(\d)(?!\d)/g, '/0$1').replace(/\//g, '-');
 		if (!q.deck) return q.cards ? `<h4>支援卡（SSR）</h4><p>${q.cards}</p>` : '';
-		const [n, raw] = d.pt, near = (x: number) => Math.round(x / 50) * 50, [plain, sharp] = d.plan, who = (from: [number, boolean][]) => '來源：' + from.map(([c, gold]) => d.cards[c][0] + (gold ? '（金技）' : '')).join('、');
+		const [n, raw, low] = d.pt, near = (x: number) => Math.round(x / 50) * 50, [plain, sharp] = d.plan, who = (from: [number, boolean][]) => '來源：' + from.map(([c, gold]) => d.cards[c][0] + (gold ? '（金技）' : '')).join('、');
 		return `<h3>戰馬支援卡</h3><p class="sub">「替換」是手上沒有時的備案，其餘六張是推薦組合。</p>${cardList(key, q.deck, start)}
+<h4>這副卡拿得到的金技</h4><p>${d.gold.map(([n, heal]) => heal ? `<b>${n}（回體力 ${heal}%）</b>` : n).join('、')}</p>
 <h4>技能全點完要多少 PT</h4><table class="info"><thead><tr><th scope="col">花在哪</th><th scope="col">沒有切者</th><th scope="col">有切者</th></tr></thead><tbody>
 <tr><th scope="row">卡片的 ${n} 個有用技能</th><td>${near(plain.cards)}</td><td>${near(sharp.cards)}</td></tr><tr><th scope="row">精髓＋4 個繼承固有</th><td>600</td><td>550</td></tr><tr><th scope="row"><b>合計</b></th><td><b>${near(plain.total)}</b></td><td><b>${near(sharp.total)}</b></td></tr><tr><th scope="row">以練到 7000 PT 來算</th>${[plain, sharp].map(x => `<td>${x.spare >= 110 ? `剩 ${near(x.spare)}，約再點 ${Math.floor(x.spare / 110)} 招因子` : x.spare > -100 ? '剛好用完' : `<b>少 ${near(-x.spare)}</b>`}</td>`).join('')}</tr></tbody></table>
 <p>先點：${d.first.join('、')}。</p>${plain.drop.length ? `<p>沒有切者時，想再塞因子（${plain.factors.slice(0, 5).join('、')}）就先放掉：${plain.drop.slice(-6).reverse().join('、')}。</p>` : ''}
-<p class="sub">卡片技能以原價 ${raw} PT 的 75% 估（提示平均約 Lv3），切者以九折估，角色自帶技能要另外加。練得到多少 PT 因人而異，日服有玩家回報約 6000～6500，低於 7000 就照「先放掉」的順序少點。</p>
+<p class="sub">卡片技能以原價 ${raw} PT 的 75% 估（提示平均約 Lv3），切者以九折估，角色自帶技能要另外加。手上都是滿凸卡、每招都拿到提示時，卡片技能最低約 ${near(low)} PT。練得到多少 PT 因人而異，日服有玩家回報約 6000～6500，低於 7000 就照「先放掉」的順序少點。</p>
 <h3>種馬支援卡</h3><p>目標是把戰馬卡練不到的好技能做成白因子，再繼承給戰馬。</p>${table('適合做因子的技能', d.factors.map(([id, from]) => line(id, who(from))).join(''))}
 ${d.none.length ? `<p class="sub">也有用，但沒有支援卡給：${d.none.join('、')}。借因子時順便看。</p>` : ''}${q.stud ? cardList(key, q.stud, start) : ''}
 <p class="sub">練種馬時只點要做成因子的技能。來源標「金技」的比較好：學金技時，底下的白技約四成會成因子；只學白技約兩成。繼承固有不會變因子，不用點。</p>`;
@@ -130,9 +131,9 @@ ${d.none.length ? `<p class="sub">也有用，但沒有支援卡給：${d.none.j
 		const more = `<p class="all"><a href="#${e.course}-${S.style}">看${NAME[S.style][0]}的完整身距表 →</a></p>`, p = e.plan;
 		if (!p) return auto(e) + more;
 		const q = p.styles[S.style];
-		const chars = p.chars.filter(c => c.style == S.style).map(c => `<li><div class="ch"><b class="tier t${c.tier}">${c.tier}</b><strong>${c.name}</strong><span>${c.look}</span></div><p>${c.why}</p><p class="sub">${[c.own && `固有「${c.own}」${avg(find(skills!, c.own, ['unique'])).toFixed(2)} 身`, c.evo && '進化 ' + c.evo.map(n => `「${n}」${avg(find(skills!, n, ['evo'])).toFixed(2)}`).join('、'), `台服 ${c.date}`].filter(Boolean).join('；')}</p></li>`).join('');
+		const chars = p.chars.filter(c => c.style == S.style).map(c => `<li><div class="ch"><b class="tier t${c.tier}">${c.tier}</b><strong>${c.name}</strong><span>${c.look}</span></div><p>${c.why}</p><p class="sub">${[c.own && `固有「${c.own}」${avg(find(skills!, c.own, ['unique'])).toFixed(2)} 身`, `台服 ${c.date}`].filter(Boolean).join('；')}</p>${(c.evo ?? []).map(n => `<p class="sub">進化「${n}」${avg(find(skills!, n, ['evo'])).toFixed(2)} 身${how[n] ? `<br>條件：${esc(how[n])}` : ''}</p>`).join('')}</li>`).join('');
 		return `<h3>${NAME[S.style].join('（')}）<em>${q.verdict}</em></h3><p>${q.why}</p>` + table('優先拿', picks(q.must, BASIC)) + table('行有餘力', picks(q.good.map(n => [n] as Pick), BASIC, true)) + table('繼承固有', picks(q.inherit, INHERIT, true)) + more
-			+ (chars && `<h4>角色</h4><ul class="chars">${chars}</ul>`) + `<h4>能力值目標</h4><p>${q.stats}</p>` + support(e);
+			+ (chars && `<h4>角色</h4><p class="sub">進化條件用「；」分開的都要達成，「或」只要其中一個。</p><ul class="chars">${chars}</ul>`) + `<h4>能力值目標</h4><p>${q.stats}</p>` + support(e);
 	}
 
 	function fetchRows() {
@@ -156,8 +157,8 @@ ${d.none.length ? `<p class="sub">也有用，但沒有支援卡給：${d.none.j
 <div class="styles kinds" role="group" aria-label="賽事種類">${(['cm', 'loh'] as const).map(k => `<button type="button" data-kind="${k}" aria-pressed="${S.kind == k}">${KIND[k]}</button>`).join('')}</div>
 <label class="pick">場次（★＝有完整攻略）<select id="event">${EVENTS.filter(x => x.kind == S.kind).map(x => `<option value="${x.id}" ${x.id == S.id ? 'selected' : ''}>${x.plan ? '★ ' : ''}${title(x)}　${place(courses[x.course])}</option>`).join('')}</select></label>
 <h2>${title(e)}　${place(c)}</h2>
-${dl([['台服日期', `預估 ${e.est} 前後，以遊戲公告為準`], ['環境', `${of(['', '春', '夏', '秋', '冬'], e.season)}、天候${of(['', '晴', '陰', '雨', '雪'], e.weather)}、場地${of(['', '良好', '略差', '差', '極差'], e.ground)}、${['', '順時針', '逆時針', '', '直線'][c.turn]}`],
-			...(c.courseSetStatus.length ? [['賽場加成', c.courseSetStatus.map((s: number) => ['', '速度', '耐力', '力量', '意志力', '智力'][s]).join('、')] as [string, string]] : []), ['日服同場', e.jp]])}
+${dl([['台服日期', `預估 ${e.est} 前後，以遊戲公告為準`], ['環境', [['', '順', '逆', '', '直'][c.turn], ['季節隨機', '春', '夏', '秋', '冬'][e.season], ['天候隨機', '晴', '陰', '雨', '雪'][e.weather], ['場地隨機', '良', '稍差', '差', '極差'][e.ground]].join(' ')],
+			...(c.courseSetStatus.length ? [['賽場加成', c.courseSetStatus.map((s: number) => ['', '速度', '耐力', '力量', '意志力', '智力'][s]).join('、')] as [string, string]] : [])])}
 ${c.jpOnly ? '<p class="sub">這個賽場台服還沒開放，用的是日服資料。</p>' : ''}
 ${e.ground > 1 ? '<p class="sub">這場不是良場地，下面的身距仍以良場地試算，實際會有些出入，耐力也要多準備。</p>' : ''}
 ${p ? `<div class="lead">${li(p.lead)}</div>` : '<p class="lead">這場還沒有人工攻略，下面是依賽道形狀和試算自動列出的結果。角色、支援卡、能力值等接近比賽再整理。</p>'}
@@ -167,9 +168,9 @@ ${li(p ? p.keys : analyze(c, e.course))}
 <h2>你要用哪種腳質？</h2>
 <div class="styles" role="group" aria-label="腳質">${(Object.keys(NAME) as Style[]).map(k => `<button type="button" data-gstyle="${k}" aria-pressed="${S.style == k}">${NAME[k][0]}<small>${p ? p.styles[k].verdict : NAME[k][1]}</small></button>`).join('')}</div>
 <section>${panel(e)}</section>
-<p class="sub">數字是單獨帶這一招比不帶快幾身（1 身＝2.5m），假設條件有成立、體力足夠、場地良好。名次以${e.kind == 'cm' ? ' 9 匹' : ' 12 匹'}計。不能直接把數字相加。</p>
-${p ? `<h2>能力值怎麼看</h2>${p.stats.map(t => `<p>${t}</p>`).join('')}${(p.tables ?? []).map(t => `<h3>${t.title}</h3><table class="info"><thead><tr>${t.head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${t.rows.map(([a, ...r]) => `<tr><th scope="row">${a}</th>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>${li(t.notes)}`).join('')}<h2>隊伍怎麼組</h2>${li(p.team)}<h2>別拿的技能</h2>${li(p.trap)}${p.dates ? `<h2>近期要注意</h2>${dl(p.dates)}` : ''}` : ''}
-<footer><p>${p ? '環境、角色評級、支援卡整理自下列攻略，耐力、追比、PT 是本站試算。' : ''}來源：${(p ? p.sources : [['GameTora 賽事資料', `https://gametora.com/zh-tw/umamusume/events/${e.kind == 'cm' ? 'champions-meeting?cm=' : 'league-of-heroes?loh='}${e.no}`]]).map(([t, u]) => `<a href="${u}">${t}</a>`).join('、')}。</p></footer>`;
+<p class="sub">數字是單獨帶這一招比不帶快幾身（1 身＝2.5m），假設條件有成立、體力足夠、場地良好、智力 1300。名次以${e.kind == 'cm' ? ' 9 匹' : ' 12 匹'}計。不能直接把數字相加。</p>
+${p ? `<h2>能力值目標</h2>${dl(p.stats)}${(p.tables ?? []).map(t => `<h2>${t.title}</h2><table class="info"><thead><tr>${t.head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${t.rows.map(([a, ...r]) => `<tr><th scope="row">${a}</th>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>${li(t.notes)}`).join('')}<h2>隊伍怎麼組</h2>${li(p.team)}<h2>別拿的技能</h2>${li(p.trap)}${p.dates ? `<h2>近期要注意</h2>${dl(p.dates)}` : ''}` : ''}
+<footer><details><summary>資料來源</summary><p>${(p ? p.sources : [['GameTora 賽事資料', `https://gametora.com/zh-tw/umamusume/events/${e.kind == 'cm' ? 'champions-meeting?cm=' : 'league-of-heroes?loh='}${e.no}`]]).map(([t, u]) => `<a href="${u}">${t}</a>`).join('、')}</p></details></footer>`;
 	}
 	const go = () => { fetchRows(); draw(); try { history.replaceState(null, '', '#' + S.id); } catch {} };
 	// 有人工攻略的場次先開最推薦的腳質

@@ -9,7 +9,7 @@ export type Table = { title: string, head: string[], rows: string[][], notes: st
 export type Plan = {
 	lead: string[], keys: string[], best: Style,
 	styles: { [k in Style]: { verdict: string, why: string, must: Pick[], good: string[], inherit: Pick[], cards?: string, deck?: CardPick[], stud?: CardPick[], stats: string } },
-	chars: Char[], stats: string[], tables?: Table[], team: string[], trap: string[], dates?: [string, string][], sources: [string, string][]
+	chars: Char[], stats: [string, string][], tables?: Table[], team: string[], trap: string[], dates?: [string, string][], sources: [string, string][]
 };
 export type Event = { id: string, kind: 'cm' | 'loh', no: number, name: string, course: number, season: number, weather: number, ground: number, est: string, jp: string, plan?: Plan };
 

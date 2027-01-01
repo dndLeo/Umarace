@@ -8,17 +8,18 @@ const read = f => fs.readFileSync(f, 'utf8'), write = (f, s) => { fs.mkdirSync(p
 const courses = JSON.parse(read('data/courses.json')), results = Object.fromEntries(Object.keys(courses).map(c => [c, read(`data/results/${c}.json`)]));
 
 await build({ stdin: { contents: `export { PREPARED } from './src/core'; export * from './src/skillinfo'; export * from './src/pack'; export { EVENTS } from './src/events'; export * from './src/deck'; export { default as cards } from './data/cards.json'; export { default as skills } from './data/skills.json';`, resolveDir: '.' }, bundle: true, format: 'esm', outfile: 'node_modules/.cache/info.mjs', logLevel: 'error' });
-const { PREPARED, infoOf, altsOf, skills, pack, unpack, KEYS, EVENTS, cards, pool, gaps, sources, gainOf, steady, budget, TYPE } = await import('../node_modules/.cache/info.mjs');
+const { PREPARED, infoOf, altsOf, skills, pack, unpack, KEYS, EVENTS, cards, pool, gaps, sources, gainOf, steady, budget, lowest, TYPE } = await import('../node_modules/.cache/info.mjs');
 const ids = Object.keys(PREPARED), packed = {};
 for (const [c, text] of Object.entries(results)) {
   const r = JSON.parse(text); packed[c] = pack(r, ids);
   // 壓完再解開比對，確定一個數字都沒少
   for (const st of KEYS) {
-    const back = Object.fromEntries(unpack(packed[c], st, ids)), a = Object.entries(r[st]).filter(([, v]) => v.some(x => x));
-    if (a.length != Object.keys(back).length || a.some(([id, v]) => !back[id] || back[id].b != v[0] || back[id].lo != (v[1] ?? v[0]) || back[id].hi != (v[2] ?? v[0]))) throw new Error(`壓縮前後不一致：${c} ${st}`);
+    const back = Object.fromEntries(unpack(packed[c], st, ids)), a = Object.entries(r[st]).filter(([, v]) => v.slice(0, 3).some(x => x));
+    if (a.length != Object.keys(back).length || a.some(([id, v]) => !back[id] || back[id].b != v[0] || back[id].lo != (v[1] ?? v[0]) || back[id].hi != (v[2] ?? v[0]) || (back[id].x ?? 0) != (v[3] ?? 0))) throw new Error(`壓縮前後不一致：${c} ${st}`);
   }
 }
-const files = { skills: JSON.stringify(infoOf(skills, PREPARED)), details: JSON.stringify(Object.fromEntries(Object.keys(PREPARED).map(id => [id, altsOf(skills[id])]))), ...Object.fromEntries(Object.entries(packed).map(([k, v]) => [k, JSON.stringify(v)])) };
+const evo = JSON.parse(read('data/evo.json'));
+const files = { skills: JSON.stringify(infoOf(skills, PREPARED)), details: JSON.stringify(Object.fromEntries(Object.keys(PREPARED).map(id => [id, altsOf(skills[id]).map((a, i) => i || !evo[id] ? a : { ...a, evo: evo[id] })]))), ...Object.fromEntries(Object.entries(packed).map(([k, v]) => [k, JSON.stringify(v)])) };
 // 攻略裡寫的技能名稱都要查得到，而且在那條賽道、那種跑法真的有身距
 const table = infoOf(skills, PREPARED), wrong = [];
 for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {})) {
@@ -27,18 +28,22 @@ for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {
   for (const [n, cats] of need) { const id = ids.find(i => table[i].name == n && cats.includes(table[i].cat)); if (!id || !r[id]) wrong.push(`${e.id} ${st} ${n}${id ? ' 沒有身距' : ' 查不到'}`); }
 }
 // 支援卡：PT、先點哪些、適合做因子的技能，打包時算好，頁面不用下載整份卡片資料
-const decks = {};
+const decks = {}, how = {};
+for (const e of EVENTS) for (const n of (e.plan?.chars ?? []).flatMap(c => c.evo ?? [])) { const id = ids.find(i => table[i].name == n && table[i].cat == 'evo'); if (evo[id]) how[n] = evo[id]; }
 for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {})) if (q.deck) {
   const r = JSON.parse(results[e.course])[st], row = id => r[id] && { b: r[id][0], lo: r[id][1] ?? r[id][0], hi: r[id][2] ?? r[id][0] }, gain = gainOf(table, row, e, st), id = x => x[0], stud = (q.stud ?? []).filter(x => x[1] != '替換').map(id), war = q.deck.filter(x => x[1] != '替換').map(id), all = [...q.deck, ...q.stud ?? []].map(id);
   for (const c of all) if (!cards[c]) wrong.push(`${e.id} ${st} 支援卡 ${c} 查不到`);
   if (war.length != 6 || q.stud && stud.length != 6) wrong.push(`${e.id} ${st} 卡組不是六張`);
+  // 練某角色時不能帶她自己的支援卡，攻略要寫出來
+  for (const [c,, why] of q.deck.filter(x => x[1] != '替換')) for (const h of e.plan.chars) if (h.style == st && h.name == cards[c]?.name && !/不能帶|本人/.test(h.why + why)) console.warn('同角色', e.id, st, h.name, '的支援卡在主推卡組裡，練她時不能帶，請在理由寫明');
   if (wrong.length) continue;
   const got = pool(war, cards, table, gain), pt = got.reduce((a, x) => a + x.pt, 0), G = gaps(got, table, gain), must = q.must.map(x => ids.find(i => table[i].name == x[0] && table[i].cat == 'white')).filter(i => i && !G.includes(i));
   const from = i => sources(i, stud, cards, table), any = i => sources(i, Object.keys(cards).map(Number), cards, table).length, best = c => pool([c], cards, table, gain).sort((a, b) => b.b - a.b).slice(0, 4).map(x => `${table[x.id].name} ${x.b.toFixed(2)}`);
   decks[e.id + st] = {
-    pt: [got.length, pt], first: got.map(x => [x, steady(table, row, x.id) / x.pt]).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => table[x[0].id].name),
+    gold: got.filter(x => table[x.id].cat == 'gold').map(x => [table[x.id].name, Math.max(0, ...skills[x.id].alternatives.flatMap(a => a.effects.filter(f => f.type == 9 && f.target == 1).map(f => f.modifier / 100)))]),
+    pt: [got.length, pt, lowest(got, war, cards)], first: got.map(x => [x, steady(table, row, x.id) / x.pt]).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => table[x[0].id].name),
     plan: [false, true].map(sharp => { const b = budget(got, G.filter(i => from(i).length), table, i => steady(table, row, i), sharp); return { ...b, take: b.take.length, factors: b.factors.map(i => table[i].name), drop: b.drop.map(i => table[i].name) }; }),
-    cards: Object.fromEntries(all.map(c => [c, [cards[c].name, TYPE[cards[c].type], cards[c].rare == 2 ? 'SR' : 'SSR', cards[c].date]])), give: Object.fromEntries(all.map(c => [c, best(c)])),
+    cards: Object.fromEntries(all.map(c => [c, [cards[c].name, TYPE[cards[c].type], cards[c].rare == 2 ? 'SR' : 'SSR', cards[c].date, cards[c].v]])), give: Object.fromEntries(all.map(c => [c, best(c)])),
     factors: [...G, ...must].filter(i => from(i).length).sort((a, b) => gain(b) - gain(a)).slice(0, 12).map(i => [i, from(i).sort((a, b) => b.gold - a.gold).map(x => [x.card, x.gold])]), none: G.filter(i => !any(i)).slice(0, 4).map(i => `${table[i].name}（${gain(i).toFixed(2)}）`)
   };
 }
@@ -54,7 +59,7 @@ const version = createHash('sha1').update(Object.values(files).join('')).digest(
 const slim = Object.fromEntries(Object.entries(courses).map(([k, { courseSetStatus, ...c }]) => [k, { ...c, courseSetStatus, straights: c.straights.slice(-1) }]));
 const bundle = (source, define = {}) => build({
   entryPoints: ['src/main.ts'], bundle: true, minify: true, format: 'iife', target: 'es2021', charset: 'utf8', write: false, define, logLevel: 'error', alias: { '@source': `./src/source-${source}.ts` },
-  plugins: [{ name: 'courses', setup(b) { b.onResolve({ filter: /^virtual:/ }, a => ({ path: a.path.slice(8), namespace: 'v' })); b.onLoad({ filter: /.*/, namespace: 'v' }, a => ({ contents: JSON.stringify({ courses: slim, decks }[a.path]), loader: 'json' })); } }]
+  plugins: [{ name: 'courses', setup(b) { b.onResolve({ filter: /^virtual:/ }, a => ({ path: a.path.slice(8), namespace: 'v' })); b.onLoad({ filter: /.*/, namespace: 'v' }, a => ({ contents: JSON.stringify({ courses: slim, decks, how }[a.path]), loader: 'json' })); } }]
 }).then(r => r.outputFiles[0].text);
 const page = (js, head = '') => read('src/index.html').replace('/*CSS*/', () => read('src/style.css')).replace('<!--JS-->', () => js).replace('</head>', () => head + '</head>');
 

@@ -5,12 +5,14 @@
   python tools/gametora.py skill <日文或台服名> ...    技能的台服名、類別、能不能用在攻略
   python tools/gametora.py char  <場次> <日文名> ...   角色各衣裝在那場開始前有沒有上線、固有與進化
   python tools/gametora.py card  <場次> <日文名> ...   SSR 支援卡在那場開始前有沒有上線
-  python tools/gametora.py cards                     重產 data/cards.json（台服支援卡給哪些技能）
+  python tools/gametora.py cards                     重產 data/cards.json（台服支援卡給哪些技能、滿凸數值）
+  python tools/gametora.py who 轉折點 短途檔位        查哪些支援卡給這個技能（★＝事件必給），台服名稱要寫完整
+  python tools/gametora.py evo                       重產 data/evo.json（進化技能的條件）
 """
 import datetime as D, json, pathlib, re, sys, urllib.request
 sys.stdout.reconfigure(encoding='utf-8')
 ROOT = pathlib.Path(__file__).resolve().parent.parent; C = ROOT / '.cache/gametora'; URL = 'https://gametora.com/data/'
-FILES = ['skills', 'character-cards', 'support-cards', 'gacha/char_banners', 'gacha/support_banners', 'events/champions-meeting', 'events/league-of-heroes', 'zh_tw/events/champions-meeting', 'zh_tw/events/league-of-heroes']
+FILES = ['racetracks', 'history/pre_santa_anita/racetracks', 'static/evo_strings', 'skills', 'character-cards', 'support-cards', 'gacha/char_banners', 'gacha/support_banners', 'events/champions-meeting', 'events/league-of-heroes', 'zh_tw/events/champions-meeting', 'zh_tw/events/league-of-heroes']
 def get(u): return urllib.request.urlopen(urllib.request.Request(URL + u, headers={'User-Agent': 'Mozilla/5.0'}), timeout=60).read()
 def path(k): return C / (k.replace('/', '_') + '.json')
 def load(k): return json.loads(path(k).read_text('utf-8'))
@@ -45,7 +47,7 @@ def event(only=None):
 
 def when(x, banners, key, ev):
     b = next((b for b in banners if b[key] == x[key]), None); tw = (b or {}).get('banners', {}).get('zh_tw') or []
-    d = x.get('release_zh_tw') or (day(min(t['start'] for t in tw)) if tw else None); real = bool(x.get('release_zh_tw'))
+    d = x.get('release_zh_tw') or (day(min(t['start'] for t in tw)) if tw else None); real = bool(x.get('release_zh_tw')) or any(not t.get('is_estimated') for t in tw)
     if not d: return '台服日期不明'
     return f"{'已上線' if d <= D.date.today().isoformat() else '已公布'} {d}" if real else f"未上線，預估 {d}（{'賽前' if d < ev else '★賽後才有'}）"
 
@@ -82,15 +84,44 @@ def card(ev, names):
         if not hit: print(q, '→ 沒有 SSR 或查不到')
         for x in hit: print(f"{q} → {x.get('name_tw') or '無台服名'}（{T.get(x['type'], x['type'])}）｜{x['support_id']}｜日服 {x['release']}｜{when(x, b, 'support_id', ev)}")
 
+def stats(x):
+    """滿凸時的 [得意率, 提示等級加成, 提示發生率 %, 技能 PT 加成]。固有效果的「情誼滿多少後」也算進去；要看其他條件的固有效果不算"""
+    def top(t): return next(([v for v in e[1:] if v != -1][-1] for e in x['effects'] if e[0] == t), 0)
+    v = {t: top(t) for t in (19, 17, 18, 30)}
+    for e in (x.get('unique') or {}).get('effects', []):
+        if e['type'] in v: v[e['type']] += e['value']
+        elif e['type'] == 101:
+            for a, b in (('value_1', 'value_2'), ('value_3', 'value_4')):
+                if e.get(a) in v: v[e[a]] += e[b]
+    return list(v.values())
+
+def who(names):
+    """哪些支援卡給這個技能，新的在前"""
+    s = usable(); c = json.loads((ROOT / 'data/cards.json').read_text('utf-8'))
+    for n in names:
+        ids = {k for k in s if s[k]['name'] == n and s[k]['cat'] in ('white', 'gold')}
+        hit = sorted(((x['date'], k, x, any(str(i) in ids for i in x['event'])) for k, x in c.items() if any(str(i) in ids for i in x['event'] + x['hint'])), key=lambda z: z[0], reverse=True)
+        print(n, '→', '、'.join(f"{k}{x['name']}{x['type']}{'SR' if x['rare'] == 2 else ''}{'★' if sure else ''} {d}" for d, k, x, sure in hit[:12]) or ('沒有卡片給' if ids else '查不到，名稱要寫完整'))
+
+def evo():
+    """進化技能的台服條件：{技能ID: 條件}，只收台服已有譯文的"""
+    s = usable(); out = {}
+    fix = lambda t: t.strip().replace('持久力', '耐力').replace('基礎能力[', '').replace(']達到', ' ').replace('以上', '+') if t.startswith('基礎能力') else t.strip().replace('持久力', '耐力')
+    for c in load('static/evo_strings'):
+        for k, v in c['skills'].items():
+            if k in s and v.get('zh_tw'): out[k] = '；'.join(' 或 '.join(map(fix, g)) for g in v['zh_tw'])
+    (ROOT / 'data/evo.json').write_text('{\n' + ',\n'.join(f'"{k}":' + json.dumps(v, ensure_ascii=False) for k, v in out.items()) + '\n}\n', 'utf-8')
+    print('進化條件', len(out), '個')
+
 def cards():
-    """台服已上線或已有預估日期的 SSR、SR：名稱、種類、上線日、事件技能、提示技能（只留台服已實裝的）"""
+    """台服已上線或已有預估日期的 SSR、SR：名稱、種類、上線日、滿凸數值、事件技能、提示技能（只留台服已實裝的）"""
     s = usable(); ban = {b['support_id']: b for b in load('gacha/support_banners')}; out = {}; g = {str(x['id']): x for x in load('skills')}
     for x in load('support-cards'):
         tw = (ban.get(x['support_id']) or {}).get('banners', {}).get('zh_tw') or []
         d = x.get('release_zh_tw') or (day(min(b['start'] for b in tw)) if tw else None)
         if x['rarity'] < 2 or not d or not x.get('name_tw'): continue
         ok = lambda ids: [i for i in ids or [] if str(i) in s]
-        c = out[x['support_id']] = {'name': x['name_tw'], 'type': x['type'], 'rare': x['rarity'], 'date': d, 'event': ok(x.get('event_skills')), 'hint': ok((x.get('hints') or {}).get('hint_skills'))}
+        c = out[x['support_id']] = {'name': x['name_tw'], 'type': x['type'], 'rare': x['rarity'], 'date': d, 'v': stats(x), 'event': ok(x.get('event_skills')), 'hint': ok((x.get('hints') or {}).get('hint_skills'))}
         if not x.get('release_zh_tw'): c['est'] = 1
     (ROOT / 'data/cards.json').write_text('{\n' + ',\n'.join(f'"{k}":' + json.dumps(v, ensure_ascii=False, separators=(',', ':')) for k, v in out.items()) + '\n}\n', 'utf-8')
     print('支援卡', len(out), '張，未上線', sum('est' in c for c in out.values()))
@@ -99,6 +130,8 @@ a = sys.argv[1:]
 if not a: print(__doc__)
 elif a[0] == 'fetch': fetch()
 elif a[0] == 'cards': cards()
+elif a[0] == 'evo': evo()
+elif a[0] == 'who': who(a[1:])
 elif a[0] == 'event': event(*a[1:2])
 elif a[0] == 'skill': skill(a[1:])
 elif a[0] in ('char', 'card'):

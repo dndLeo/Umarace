@@ -417,7 +417,7 @@ export const Conditions: {[cond: string]: Condition} = Object.freeze({
 	is_activate_heal_skill: noopImmediate,
 	is_other_character_activate_advantage_skill: noopErlangRandom(3, 2.0),
 	// 急彎賽道：札幌、函館、福島、小倉、川崎、船橋
-	is_tight_track: valueFilter((course: CourseData) => +([10001, 10002, 10004, 10010, 10103, 10104].indexOf(course.raceTrackId) > -1)),
+	is_tight_track: valueFilter((course: CourseData) => +!!course.tight)  /* [攻略網] 改由賽道資料決定 */,
 	last_straight_random: random({
 		filterEq(regions: RegionList, _0: number, course: CourseData) {
 			const last = course.straights[course.straights.length - 1];

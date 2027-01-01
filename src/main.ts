@@ -2,6 +2,7 @@ import { courses, info, alts, load, near, Row, Info, Alt } from '@source';
 import { VENUE, condText, effText } from './text';
 import { guideView, trackHtml, place } from './guide';
 import { EVENTS } from './events';
+import { WIS, atWis } from './wis';
 
 if (typeof document != 'undefined') app();
 
@@ -13,7 +14,7 @@ function app() {
 	const CAT: {[k: string]: string} = { white: '白技', gold: '金技', inherit: '繼承固有', unique: '固有', evo: '進化', debuff: '降速', event: '活動' };
 	const COLS = [['b', '平均'], ['lo', '最差'], ['hi', '最好']];
 	const DIST = ['', '短距離', '一哩', '中距離', '長距離'];
-	const S: any = { venue: 10006, course: 10606, view: 'tool', event: 'cm40', style: 'senkou', by: 'b', cats: ['white', 'gold'], q: '', eff: '', per: 0, norival: false, limit: 60, open: '' };
+	const S: any = { venue: 10006, course: 10606, view: 'tool', event: 'cm40', style: 'senkou', wis: WIS, by: 'b', cats: ['white', 'gold'], q: '', eff: '', per: 0, norival: false, limit: 60, open: '' };
 	try { Object.assign(S, JSON.parse(localStorage.getItem('bashin') || '{}'), { q: '', open: '', limit: 60 }); } catch {}
 	// 網址：#10807-sasi 開賽道，#cm40 開賽事攻略
 	function fromHash() {
@@ -26,6 +27,9 @@ function app() {
 	}
 	fromHash();
 	if (!KEYS.includes(S.style)) S.style = 'senkou';
+	const WISDOM = [1200, 1300, 1400, 1500, 1600, 1800, 2000];
+	if (!WISDOM.includes(S.wis)) S.wis = WIS;
+	$('#wis').innerHTML = WISDOM.map(w => `<option value="${w}" ${S.wis == w ? 'selected' : ''}>${w}</option>`).join('');
 	const save = () => { try { localStorage.setItem('bashin', JSON.stringify(S)); } catch {} };
 
 	// ---- 資料 ----
@@ -86,7 +90,7 @@ function app() {
 	const kind = (id: string) => skills[id].cat;
 	const per = (id: string) => S.per && skills[id].sp ? 100 / skills[id].sp : 1;
 	function table(force = false) {
-		const R = res(), done = IDS.length && R ? R.done : 0, rows = R ? R.rows : new Map<string, Row>();
+		const R = res(), done = IDS.length && R ? R.done : 0, rows = new Map<string, Row>(R && IDS.length ? [...R.rows].map(([id, r]) => [id, atWis(r, S.wis)]) : []);
 		clearTimeout(slow);
 		// 很快就會好的話先留著舊畫面，不要閃一下空白
 		if (!failed && done < 1 && !force && $('#body').children.length) { slow = setTimeout(() => table(true), 250); return; }
@@ -106,16 +110,16 @@ function app() {
 			const mark = (s.rival ? '<i title="需對手或名次條件，假設成立">*</i>' : '') + (s.premise ? '<i title="需特定前提，假設成立">†</i>' : '');
 			return `<tr class="${open ? 'open' : ''}"><th scope="row"><button type="button" data-open="${id}" aria-expanded="${open}"><b class="c-${kind(id)}"></b><span>${esc(s.name)}${mark}</span></button></th>`
 				+ `<td class="on" style="--h:${Math.min(val(id, 'b') / top, 1).toFixed(2)}">${val(id, 'b').toFixed(2)}</td>`
-				+ (fixed ? '<td colspan="2" class="na">固定</td>' : `<td>${val(id, 'lo').toFixed(2)}</td><td>${val(id, 'hi').toFixed(2)}</td>`) + '</tr>' + (open ? detail(id) : '');
+				+ (fixed ? '<td colspan="2" class="na">固定</td>' : `<td>${val(id, 'lo').toFixed(2)}</td><td>${val(id, 'hi').toFixed(2)}</td>`) + '</tr>' + (open ? detail(id, r) : '');
 		}).join('') || `<tr><td colspan="4" class="empty">${failed ? '讀不到資料' : done < 1 ? '載入中…' : '沒有符合的技能，放寬上面的篩選試試'}</td></tr>`;
 		$('#more').hidden = ids.length <= S.limit;
 		$('#more').textContent = `再顯示 ${Math.min(100, ids.length - S.limit)} 個（還有 ${ids.length - S.limit}）`;
 	}
-	function detail(id: string) {
+	function detail(id: string, r: Row) {
 		const s = skills[id], p = s, D = courses[S.course].distance, al = detailCache.get(id);
 		if (!al) { alts(id).then(a => { detailCache.set(id, a); if (S.open == id) table(); }).catch(fail); return `<tr class="detail"><td colspan="4"><div>載入中…</div></td></tr>`; }
-		const text = al.map((a, i) => `<p>${al.length > 1 ? `<em>${i + 1}.</em> ` : ''}${a.pre ? `先滿足：${esc(condText(a.pre))}<br>` : ''}條件：${esc(condText(a.cond))}<br>效果：${esc(effText(a, D))}</p>`).join('');
-		const notes = [p.debuff && '數字是「這個跑法的對手被打到時掉幾身」。', p.rival && '* 需要對手或名次條件，這裡假設成立，位置為估計。', p.premise && '† 需要季節、天候、閘位、機率或其他技能等前提，這裡假設成立。'].filter(Boolean).join(' ');
+		const text = (al[0].evo ? `<p>進化條件：${esc(al[0].evo)}</p>` : '') + al.map((a, i) => `<p>${al.length > 1 ? `<em>${i + 1}.</em> ` : ''}${a.pre ? `先滿足：${esc(condText(a.pre))}<br>` : ''}條件：${esc(condText(a.cond))}<br>效果：${esc(effText(a, D))}</p>`).join('');
+		const base = res()?.rows.get(id), notes = [r.x && base && `智力越高提速越多：智力 1300 是 ${base.b.toFixed(2)} 身，1600 是 ${atWis(base, 1600).b.toFixed(2)} 身。`, p.debuff && '數字是「這個跑法的對手被打到時掉幾身」。', p.rival && '* 需要對手或名次條件，這裡假設成立，位置為估計。', p.premise && '† 需要季節、天候、閘位、機率或其他技能等前提，這裡假設成立。'].filter(Boolean).join(' ');
 		return `<tr class="detail"><td colspan="4"><div>${text}<p class="sub">${CAT[kind(id)]}${s.sp ? `・${s.sp} PT` : ''}${notes ? '<br>' + notes : ''}</p></div></td></tr>`;
 	}
 	function filters() {
@@ -139,6 +143,7 @@ function app() {
 		else if (b.id == 'more') { S.limit += 100; table(); }
 		save();
 	});
+	$<HTMLSelectElement>('#wis').onchange = e => { S.wis = +(e.target as HTMLSelectElement).value; table(); save(); };
 	for (const k of ['venue', 'course']) $<HTMLSelectElement>('#' + k).onchange = e => {
 		S[k] = +(e.target as HTMLSelectElement).value;
 		places(); S.open = ''; S.limit = 60; compute(); table(); save();

@@ -1,10 +1,12 @@
 """產生 data/skills.json、data/courses.json。
-用法: python tools/build-data.py <uma-skill-tools 資料夾> <uma-tools 資料夾> <GameTora skills.json> <GameTora 台服版 racetracks.json>
+用法: python tools/build-data.py <uma-skill-tools 資料夾> <uma-tools 資料夾>
+先跑 python tools/gametora.py fetch，GameTora 的檔案從 .cache/gametora/ 讀。
 條件/數值以 uma-skill-tools(日服) 為底；台服版本不同的技能改用台服數值。
 GameTora 只取：繁中名稱、台服是否實裝、與底稿不同的條件/數值。"""
 import json, sys, os
-oss, tools, gt, tw = sys.argv[1:5]
-out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
+oss, tools = sys.argv[1:3]
+out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data'); C = os.path.join(out, '..', '.cache', 'gametora')
+gt, tw, now = (os.path.join(C, f + '.json') for f in ('skills', 'history_pre_santa_anita_racetracks', 'racetracks'))
 load = lambda p: json.load(open(p, encoding='utf-8'))
 eng = load(f'{oss}/data/skill_data.json')
 meta = load(f'{tools}/skill_meta.json')
@@ -53,9 +55,20 @@ for s in load(gt):
 courses = load(f'{oss}/data/course_data.json')
 keep = ('raceTrackId', 'distance', 'distanceType', 'surface', 'turn', 'course', 'courseSetStatus', 'corners', 'straights', 'slopes')
 courses = {k: {f: v[f] for f in keep} for k, v in courses.items()}
+# 台服 2026/12/27 平衡性公告已改、但 GameTora 台服資料還沒跟上的部分（公告：forum.gamer.com.tw/C.php?bsn=34421&snA=15116）
+TW_COURSES = ('11102', '11203')   # 大井 1800、隆尚 2400 改成實際距離
+TW_TIGHT = '10302 10303 10306 10308 10309 10310 10311 10503 10504 10506 10507 10508 10509'.split()   # 新潟、中山新增可發動急彎
+TW_MID_CORNER = '200351 200352 200353 101502111 102402211 104501211 105802211'.split()   # 改成中盤的彎道才發動
+for k in TW_MID_CORNER:
+    for a in skills[k]['alternatives']: a['condition'] = a['condition'].replace('corner_random==1@corner_random==2@corner_random==3@corner_random==4', 'phase==1&corner!=0')
+for k in ('202241', '202242', '202243'):
+    for a in skills[k]['alternatives']: a['condition'] = 'is_tight_track==1'
 # 台服還是舊版賽場資料：彎道、直線、坡道以台服版為準；台服沒有的賽場保留日服版並標 jpOnly
 seg = lambda x: {'length': round(x['end'] - x['start'], 2), 'start': x['start']}
-twc = {str(c['id']): c for t in load(tw) for c in t['courses']}
+twc = {str(c['id']): c for t in load(tw) for c in t['courses']}; cur = {str(c['id']): c for t in load(now) for c in t['courses']}
+twc.update({k: cur[k] for k in TW_COURSES})
+for k, v in courses.items():
+    if k in TW_TIGHT or v['raceTrackId'] in (10001, 10002, 10004, 10010, 10103, 10104) or k not in twc and cur[k].get('tight_track'): v['tight'] = 1
 fixed = []
 for k, v in courses.items():
     c = twc.get(k)

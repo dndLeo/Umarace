@@ -16,6 +16,7 @@ export interface CourseData {
 	readonly corners: readonly {readonly start: number, readonly length: number}[]
 	readonly straights: readonly {readonly start: number, readonly end: number, readonly frontType: number}[]
 	readonly slopes: readonly {readonly start: number, readonly length: number, readonly slope: number}[]
+	readonly tight?: number  // [攻略網] 急彎技能能不能發動
 }
 
 import courses from '../data/courses.json';  // [攻略網] 資料位置

@@ -12,8 +12,10 @@
 1. 同一匹馬不帶技能跑一趟，再只帶一個技能跑一趟（`src/core.ts`）。
 2. 身距 ＝ 省下的秒數 × 該賽道終盤衝刺速度 ÷ 2.5。
 3. 發動位置隨機的技能取 20 個等機率位置平均。
+4. 時間切成每 1/45 秒一格（遊戲是 1/15）。切粗的話，換階段卡在格子前後會讓整批技能一起偏 0.1 身。
+5. 智力超過 1200 時，固有、進化、金技的提速會變大（`src/wis.ts`）。結果用智力 1300 計；每招再用 1600 跑一次存下差距，所以畫面切換智力不用重算。
 
-固定前提：速1800／耐1300／力1300／意1200／智1200（改 `src/core.ts` 的 `STATS`）、資質全 A、絕好調、良場地、耐力無限、隨機值固定在中位數。非逃馬前方有一匹同五圍的領跑馬（位置保持）。
+固定前提：速1800／耐1300／力1300／意1200／智1300（改 `src/core.ts` 的 `STATS`）、資質全 A、絕好調、良場地、耐力無限、隨機值固定在中位數。非逃馬前方有一匹同五圍的領跑馬（位置保持）。
 `*`＝需對手或名次條件、`†`＝需季節／閘位／機率等前提，都假設成立。
 
 沒算：回復技、耐力技能、腳程十足、耐力勝負、先頭爭奪、技能疊加、發動率、依數量變動的效果值。
@@ -23,7 +25,8 @@
 - `npm run precompute`：重算全部賽道，存到 `data/results/`。改了技能資料、五圍或引擎後要先跑這個再打包。只重算部分：`ONLY=10807,10606`（賽道）或 `CAT=inherit`（類別）
 - `node tools/check.mjs <賽道ID> [參考值.json]`：列出各跑法結果，可與參考站數字比對
 - `node tools/sweep.mjs <第幾份> <共幾份>`：全 138 條賽道健檢（開 6 份平行跑約 1.5 分鐘）
-- `python tools/build-data.py <uma-skill-tools> <uma-tools> <GameTora skills.json> <GameTora 台服版 racetracks.json>`：遊戲更新後重產 `data/`。繼承固有取自 GameTora 技能的 `gene_version`；賽道以台服版（`history/pre_santa_anita`）為準，台服沒有的標 `jpOnly`
+- `python tools/gametora.py fetch`，再跑 `cards`、`evo`：更新支援卡（含滿凸數值）和進化條件
+- `python -X utf8 tools/build-data.py <uma-skill-tools> <uma-tools>`：遊戲更新後重產 `data/skills.json`、`courses.json`，要先 `fetch`。台服公告已改、GameTora 還沒跟上的寫在檔案裡的 `TW_*`，跟上後可刪。繼承固有取自 GameTora 技能的 `gene_version`；賽道以台服版（`history/pre_santa_anita`）為準，台服沒有的標 `jpOnly`
 
 ## 來源與授權
 - `engine/` 修改自 [alpha123/uma-skill-tools](https://github.com/alpha123/uma-skill-tools)（版本見 `engine/UPSTREAM_COMMIT`），修改處標 `[攻略網]`。**GPL-3.0**：公開上線時整個工具的原始碼也要以 GPL-3.0 提供。
