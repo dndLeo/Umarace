@@ -189,15 +189,16 @@ ${rest.length || skip.length ? `<details class="more"><summary>沒點的技能�
 	}
 
 	// ---- 選角色、選卡、加技能的視窗 ----
-	let box: { kind: string, i: number, q: string, f: string } = { kind: '', i: 0, q: '', f: '' };
+	/** f＝卡片種類，或白技／金技；r＝卡片稀有度 */
+	let box = { kind: '', i: 0, q: '', f: '', r: '' };
 	function open(kind: string, i: number) {
-		box = { kind, i, q: '', f: kind == 'skill' ? 'white' : '' }; const d = $<HTMLDialogElement>('#p-box'), full = kind == 'horse' ? S.horse : kind == 'gene' ? S.gene[i] : kind == 'card' ? S.cards[i] : '';
-		d.innerHTML = `<div class="bh"><b>${kind == 'horse' ? '選戰馬' : kind == 'gene' ? `選繼承：${SLOT[i]}` : kind == 'card' ? `選支援卡 ${i + 1}` : '新增技能'}</b>${full ? '<button type="button" data-clear>清空這格</button>' : ''}<button type="button" data-close>${kind == 'skill' ? '完成' : '關閉'}</button></div><input id="p-q" type="search" placeholder="搜尋${kind == 'skill' ? '技能' : '名稱'}" aria-label="搜尋${kind == 'skill' ? '技能' : '名稱'}"><div class="chips" id="p-f"></div><div id="p-grid"></div>`;
+		box = { kind, i, q: '', f: kind == 'skill' ? 'white' : '', r: '' }; const d = $<HTMLDialogElement>('#p-box'), full = kind == 'horse' ? S.horse : kind == 'gene' ? S.gene[i] : kind == 'card' ? S.cards[i] : '';
+		d.innerHTML = `<div class="bh"><b>${kind == 'horse' ? '選戰馬' : kind == 'gene' ? `選繼承：${SLOT[i]}` : kind == 'card' ? `選支援卡 ${i + 1}` : '新增技能'}</b>${full ? '<button type="button" data-clear>清空這格</button>' : ''}<button type="button" data-close>${kind == 'skill' ? '完成' : '關閉'}</button></div><input id="p-q" type="search" placeholder="搜尋${kind == 'skill' ? '技能' : '名稱'}" aria-label="搜尋${kind == 'skill' ? '技能' : '名稱'}"><div id="p-f"></div><div id="p-grid"></div>`;
 		d.showModal(); grid();
 	}
 	function grid() {
-		const { kind, i, f } = box, q = box.q.trim().toLowerCase(), chips: [string, string][] = kind == 'card' ? [['', '全部'], ...KINDS.map(k => [k, TYPE[k]] as [string, string]), ['3', 'SSR'], ['2', 'SR']] : kind == 'skill' ? [['white', '白技'], ['gold', '金技']] : [];
-		$('#p-f').innerHTML = chips.map(([k, n]) => `<button type="button" data-f="${k}" aria-pressed="${k == f}">${n}</button>`).join('');
+		const { kind, i, f, r } = box, q = box.q.trim().toLowerCase(), chips = (attr: string, label: string, now: string, l: string[][]) => `<div class="chips" role="group" aria-label="${label}">${l.map(([k, n]) => `<button type="button" data-${attr}="${k}" aria-pressed="${k == now}">${n}</button>`).join('')}</div>`;
+		$('#p-f').innerHTML = kind == 'card' ? chips('r', '稀有度', r, [['', '全部'], ['3', 'SSR'], ['2', 'SR']]) + chips('f', '種類', f, [['', '全部'], ...KINDS.map(k => [k, TYPE[k]])]) : kind == 'skill' ? chips('f', '技能種類', f, [['white', '白技'], ['gold', '金技']]) : '';
 		const until = day(ev()), cell = (id: string, img: number | string, name: string, more: string, no: string) => `<button type="button" class="slot" data-take="${esc(id)}"${no ? ' disabled' : ''}>${pic(img, name)}<b>${esc(name)}</b><small>${esc(no || more)}</small></button>`;
 		let html = '';
 		if (kind == 'horse' || kind == 'gene') {
@@ -206,7 +207,7 @@ ${rest.length || skip.length ? `<details class="more"><summary>沒點的技能�
 			html = Object.entries(B.roster).filter(([k, h]) => h.date < until && k.toLowerCase().includes(q)).sort((a, b) => b[1].date.localeCompare(a[1].date)).map(([k, h]) => cell(k, h.id, who(k), look(k), foe.has(who(k)) ? '不能重複' : '')).join('');
 		} else if (kind == 'card') {
 			const mine = new Set(S.cards.filter((c, j) => c && j != i).map(c => B.cards[c].name));
-			html = Object.entries(B.cards).filter(([, c]) => c.date < until && (!f || c.type == f || String(c.rare) == f) && c.name.toLowerCase().includes(q)).sort((a, b) => b[1].rare - a[1].rare || b[1].date.localeCompare(a[1].date)).map(([k, c]) => cell(k, k, c.name, `${c.rare == 2 ? 'SR' : 'SSR'}・${TYPE[c.type]}`, c.name == who(S.horse) ? '戰馬本人' : mine.has(c.name) ? '不能重複' : '')).join('');
+			html = Object.entries(B.cards).filter(([, c]) => c.date < until && (!f || c.type == f) && (!r || String(c.rare) == r) && c.name.toLowerCase().includes(q)).sort((a, b) => b[1].rare - a[1].rare || b[1].date.localeCompare(a[1].date)).map(([k, c]) => cell(k, k, c.name, `${c.rare == 2 ? 'SR' : 'SSR'}・${TYPE[c.type]}`, c.name == who(S.horse) ? '戰馬本人' : mine.has(c.name) ? '不能重複' : '')).join('');
 		} else {
 			const have = new Map(lines.map(l => [l.key, l])), worth = (x: string) => why(x) ? -1 : rows.get(x)!.b;
 			const l = Object.keys(B.names).filter(x => cat(x) == f && !/×$/.test(B.names[x].name) && (f == 'gold' || base(x, B.names as any) == x) && B.names[x].sp && B.names[x].name.toLowerCase().includes(q)).sort((a, b) => worth(b) - worth(a));
@@ -234,6 +235,7 @@ ${rest.length || skip.length ? `<details class="more"><summary>沒點的技能�
 		else if (d.clear != null) take('');
 		else if (d.take) take(d.take);
 		else if (d.f != null) { box.f = d.f; grid(); }
+		else if (d.r != null) { box.r = d.r; grid(); }
 		else if (d.run) { S.style = d.run as Style; refresh().catch(fail); }
 		else if (d.skill) { S.extra = S.extra.includes(d.skill) ? S.extra.filter(x => x != d.skill) : [...S.extra, d.skill]; const top = $('#p-box').scrollTop; draw(); stale(); grid(); $('#p-box').scrollTop = top; root.querySelector<HTMLElement>(`[data-skill="${d.skill}"]`)?.focus({ preventScroll: true }); }
 		else if (d.must) { S.must = S.must.includes(d.must) ? S.must.filter(x => x != d.must) : [...S.must, d.must]; redraw(`[data-must="${d.must}"]`); }
