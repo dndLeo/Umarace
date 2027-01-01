@@ -1,4 +1,4 @@
-// 每個推薦角色的技能要照什麼順序點：先放角色固有、進化、四個繼承固有，再一招一招選「現在再加上去，每 PT 多最多身」的。
+// 每個推薦角色的技能要照什麼順序點：先放角色固有、自帶技能（初始＋覺醒，預設全點，PT 不另外扣）、進化、四個繼承固有，再一招一招選「現在再加上去，每 PT 多最多身」的。
 // 加速疊越多、每招效果越小，所以不能只看單招身距。結果存到 data/order.json，打包時直接讀。
 // 名次：每次模擬抽一個這種腳質常跑的名次，名次條件不合的技能那次不發動（同一次裡所有技能看同一個名次）
 // 用法：node tools/order.mjs [場次..]   不給場次就全部重算。改了攻略的 deck、stud、inherit、chars，或重算過 data/results 之後要重跑（打包會提醒）
@@ -15,25 +15,32 @@ export function jobs(m, events, rowsOf) {
   const { lineup, wares, seats, passes, PLAN, skills, cards } = m, YEAR = 365 * 864e5, code = ['src/core.ts', 'tools/order.mjs'].map(f => fs.readFileSync(f, 'utf8').replaceAll('\r', '')).join(''), out = [];
   const find = (name, cat) => Object.keys(m.table).find(i => m.table[i].name == name && m.table[i].cat == cat);
   for (const e of events) for (const [st, q] of Object.entries(e.plan?.styles ?? {})) if (q.deck) {
-    const r = rowsOf(e)[st], start = Date.parse(e.est.replaceAll('/', '-').replace(/-(\d)(?!\d)/g, '-0$1')), fresh = Object.keys(cards).map(Number).filter(c => { const t = Date.parse(cards[c].date); return cards[c].rare == 3 && !['friend', 'group'].includes(cards[c].type) && t < start && t >= start - YEAR; }), row = id => r[id] && { b: r[id][0], lo: r[id][1] ?? r[id][0], hi: r[id][2] ?? r[id][0] }, base = lineup(e, st, cards, m.table, row), price = l => wares(l, m.table).map(w => ({ ...w, b: row(w.t.at(-1).id).b })), list = price(base);
+    const r = rowsOf(e)[st], start = Date.parse(e.est.replaceAll('/', '-').replace(/-(\d)(?!\d)/g, '-0$1')), fresh = Object.keys(cards).map(Number).filter(c => { const t = Date.parse(cards[c].date); return cards[c].rare == 3 && !['friend', 'group'].includes(cards[c].type) && t < start && t >= start - YEAR; }), row = id => r[id] && { b: r[id][0], lo: r[id][1] ?? r[id][0], hi: r[id][2] ?? r[id][0] }, base = lineup(e, st, cards, m.table, row), price = l => wares(l, m.table).map(w => ({ ...w, b: row(w.t.at(-1).id).b })), full = price(base);
     const who = e.plan.chars.filter(c => c.style == st);
     for (const c of who.length ? who : [{ name: '', look: '' }]) {
       // 繼承固有：照攻略順序取四個，自己的固有不能繼承
       const inherit = q.inherit.filter(([n]) => !(c.own && n.startsWith(c.own))).map(([n]) => find(n, 'inherit')).filter(Boolean).slice(0, 4);
-      const own = [c.own && find(c.own, 'unique'), ...(c.evo ?? []).map(n => find(n, 'evo'))].filter(Boolean);
+      // 自帶技能：同系列只算最高階；同一個金技只能進化成一種，先取身距高的，solve 再用整套試其他種
+      const kit = m.chars[`${c.name}|${c.look}`] ?? { own: [], evo: {} }, ser = i => String(i).slice(0, 5), turned = new Map(), evos = [];
+      for (const o of new Set(Object.values(kit.evo))) { const opt = Object.keys(kit.evo).filter(i => kit.evo[i] == o && row(i)?.b > 0).sort((a, b) => row(b).b - row(a).b); if (opt.length) { turned.set(ser(o), opt[0]); evos.push([String(o), opt]); } }
+      const scen = m.scenarioOf(base.war, cards), sevo = (scen?.evo ?? []).filter(([i]) => row(i)?.b > 0).sort((a, b) => row(b[0]).b - row(a[0]).b).map(x => x.slice(0, 2));
+      const kin = kit.own.map(String).filter(i => !turned.has(ser(i)) && base.gain(i) > 0 && !(m.table[i].cat == 'white' && kit.own.some(y => ser(y) == ser(i) && m.table[y]?.cat == 'gold')));
+      const own = [c.own && find(c.own, 'unique'), ...turned.values(), ...kin].filter(Boolean), have = new Set(kit.own.map(String)), goldOf = new Set(kit.own.filter(i => m.table[i]?.cat == 'gold').map(ser)), names = new Set(kit.own.map(i => skills[i].name));
+      // 卡片和因子的清單扣掉自帶的
+      const trim = l => l.filter(w => !turned.has(ser(w.t[0].id)) && !goldOf.has(ser(w.t[0].id))).map(w => ({ ...w, t: w.t.filter(t => !have.has(t.id)) })).filter(w => w.t.length), list = trim(full);
       // 名次條件：[會發動的名次]，沒有條件的不列
-      const [a, b] = seats(e, st), seat = Array.from({ length: b - a + 1 }, (_, i) => a + i), all = [...own, ...inherit, ...list.flatMap(w => w.t.map(t => t.id))], ranks = ids => Object.fromEntries(ids.map(i => [i, seat.filter(p => passes(m.table[i], e, p))]).filter(x => x[1].length < seat.length)), rank = ranks(all);
-      const job = { key: `${e.id}${st}`, name: c.name, look: c.look, course: e.course, st, own, inherit, seat, rank, budget: PLAN.have - PLAN.fixed, list, war: base.war, keep: q.deck.filter(x => x[1] == '必備').map(x => x[0]), subs: q.deck.filter(x => x[1] == '替換').map(x => x[0]) };
+      const [a, b] = seats(e, st), seat = Array.from({ length: b - a + 1 }, (_, i) => a + i), all = [...own, ...evos.flatMap(x => [x[0], ...x[1]]), ...sevo.map(x => x[0]), ...inherit, ...list.flatMap(w => w.t.map(t => t.id))], ranks = ids => Object.fromEntries(ids.map(i => [i, seat.filter(p => passes(m.table[i], e, p))]).filter(x => x[1].length < seat.length)), rank = ranks(all);
+      const job = { key: `${e.id}${st}`, name: c.name, look: c.look, course: e.course, st, own, evos, hold: evos.map(x => x[0]).filter(o => row(o)?.b > 0), sevo, smax: scen?.max ?? 0, inherit, seat, rank, budget: PLAN.have - PLAN.fixed, list, war: base.war, keep: q.deck.filter(x => x[1] == '必備').map(x => x[0]), subs: q.deck.filter(x => x[1] == '替換').map(x => x[0]) };
       out.push({
-        ...job, sign: sign([job, all.map(i => skills[i].alternatives), q.must.map(x => x[0]), [...new Set([...fresh, ...base.war, ...job.subs])].map(c => [c, cards[c]])], code), fresh, base, ranks,
-        fit: war => { const l = lineup(e, st, cards, m.table, row, war); return { l, list: price(l) }; },
+        ...job, sign: sign([job, all.map(i => skills[i].alternatives), q.must.map(x => x[0]), [...new Set([...fresh, ...base.war, ...job.subs])].map(c => [c, cards[c]])], code), fresh, base, ranks, have,
+        fit: war => { const l = lineup(e, st, cards, m.table, row, war); return { l, list: trim(price(l)) }; },
         // 換卡後不能變差的東西
         safe: l => {
           const ids = l.war.flatMap(c => [...l.mine[c].event, ...l.mine[c].hint]), D = m.courses[e.course].distance;
           return {
             heal: [...new Set(ids)].reduce((a, i) => a + (skills[i]?.cat == 'gold' ? Math.max(0, ...skills[i].alternatives.flatMap(x => x.effects.filter(f => f.type == 9 && f.target == 1).map(f => f.modifier))) : 0), 0),
             green: ['nige', 'senkou'].includes(st) ? Math.min(3, m.greens(l.war, l.mine, skills, e, st, m.courses[e.course]).filter(x => !x.luck).length) : 0,
-            has: [...m.startIds(st, D).filter(i => l.war.some(c => m.gives(l.mine[c], i))).map(String), ...q.must.map(x => x[0]).filter(n => ids.some(i => skills[i]?.name == n))]
+            has: [...m.startIds(st, D).filter(i => [...have].some(y => ser(y) == ser(i)) || l.war.some(c => m.gives(l.mine[c], i))).map(String), ...q.must.map(x => x[0]).filter(n => names.has(n) || ids.some(i => skills[i]?.name == n))]
           };
         }
       });
@@ -66,10 +73,12 @@ export function solve(m, job) {
     for (let k = 0; k < N; k += step) t += B.time0 - B.run(ids.filter(id => on(id, k)).flatMap(id => { const { order, list } = ready(id); return list.map(({ x, r }) => ({ skillId: id, perspective: x.perspective, rarity: x.rarity, extraCondition: x.extraCondition, effects: x.effects.slice(), trigger: r[Math.floor(order[k] * r.length / N)] })); })).time;
     const v = t / (N / step) * B.perSec; memo.set(key, v); return v;
   };
-  const core = [...job.own, ...job.inherit];
+  let core = [...job.own, ...job.inherit], turn = new Map();
+  // 劇本進化：這副卡拿得到的金技裡挑 smax 個，買了金技就當成進化後的
+  const owned = W => { const s = new Set([...core, ...W.flatMap(w => w.t.map(t => t.id))]); return job.sevo.filter(x => s.has(x[1])); }, asTurn = l => new Map(l.map(([a, b]) => [b, a]));
   /** 一副卡的技能清單：換算成技能編號、花費、逐步購買 */
   const shop = (W, step = 1) => {
-    const ids = lv => [...core, ...lv.flatMap((n, i) => n ? [W[i].t[n - 1].id] : [])], price = lv => lv.reduce((a, n, i) => a + W[i].t.slice(0, n).reduce((x, y) => x + y.cost, 0), 0), worth = lv => gain(ids(lv), step);
+    const ids = lv => { const buy = lv.flatMap((n, i) => n ? [W[i].t[n - 1].id] : []), up = new Set(buy.map(i => i.slice(0, 5))); return [...core.filter(i => i.length != 6 || job.inherit.includes(i) || !up.has(i.slice(0, 5))), ...buy].map(i => turn.get(i) ?? i); }, price = lv => lv.reduce((a, n, i) => a + W[i].t.slice(0, n).reduce((x, y) => x + y.cost, 0), 0), worth = lv => gain(ids(lv), step);
     /** 從 from 開始一步一步買到 cap 為止；每步選 CP 值最高的 */
     const climb = (from, cap, budget) => {
       const lv = [...from], steps = []; let now = worth(lv), spent = price(lv); const old = new Map();
@@ -88,9 +97,14 @@ export function solve(m, job) {
   };
 
   // 換卡：先用「現在這套再加（或拿掉）這招差多少」粗估每副卡，挑最有希望的幾副實際重算
-  const rough = war => { const f = job.fit(war); Object.assign(rank, job.ranks(f.list.flatMap(w => w.t.map(t => t.id)))); const s = shop(f.list, 2), { lv } = s.climb(f.list.map(() => 0), f.list.map(w => w.t.length), job.budget), ids = s.ids(lv); return { war, ...f, ids, skip: f.list.filter((w, i) => lv[i] < w.t.length).map(w => m.skills[w.t.at(-1).id].name), total: gain(ids, 2) }; };
+  const rough = war => { const f = job.fit(war); Object.assign(rank, job.ranks(f.list.flatMap(w => w.t.map(t => t.id)))); turn = asTurn(owned(f.list).slice(0, job.smax)); const s = shop(f.list, 2), { lv } = s.climb(f.list.map(() => 0), f.list.map(w => w.t.length), job.budget), ids = s.ids(lv); return { war, ...f, ids, turn, skip: f.list.filter((w, i) => lv[i] < w.t.length).map(w => m.skills[w.t.at(-1).id].name), total: gain(ids, 2) }; };
   const nameOf = c => m.cards[c].name, first = job.war, swap = [];
-  let now = rough(first); const before = now, need = job.safe(now.l), skip = new Set(now.skip);
+  let now = rough(first); const base = gain(core);
+  // 同一個金技有兩種進化：放進整套比，快的留下
+  for (const [, opt] of job.evos) for (const i of opt) { const cur = core.find(x => opt.includes(x)); if (i != cur && gain(now.ids.map(x => x == cur ? i : x)) > gain(now.ids) + 0.005) { core = core.map(x => x == cur ? i : x); now = { ...now, ids: now.ids.map(x => x == cur ? i : x) }; } }
+  // 進化反而慢 0.1 身以上，就維持原本的金技
+  for (const [o, opt] of job.evos) { const cur = core.find(x => opt.includes(x)); if (job.hold.includes(o) && gain(now.ids.map(x => x == cur ? o : x)) > gain(now.ids) + 0.1) core = core.map(x => x == cur ? o : x); }
+  now = rough(first); const before = now, need = job.safe(now.l), skip = new Set(now.skip);
   const ok = l => { const x = job.safe(l); return x.heal >= need.heal && x.green >= need.green && need.has.every(n => x.has.includes(n) || skip.has(n)); };
   for (let round = 0; round < 2; round++) {
     const mine = job.name && now.war.find(c => nameOf(c) == job.name), cand = [];
@@ -100,14 +114,17 @@ export function solve(m, job) {
     }
     const list = cand.some(x => x.ok) ? cand.filter(x => x.ok) : mine ? cand : [], val = new Map();
     Object.assign(rank, job.ranks(list.flatMap(x => x.list.flatMap(w => w.t.map(t => t.id)))));
-    const value = id => { if (!val.has(id)) { const k = now.ids.findIndex(x => x.slice(0, 5) == id.slice(0, 5) && !core.includes(x)), rest = k < 0 ? now.ids : now.ids.filter((_, i) => i != k); val.set(id, gain([...rest, id], 2) - gain(rest, 2)); } return val.get(id); };
+    const value = raw => { const id = now.turn.get(raw) ?? raw; if (!val.has(id)) { const k = now.ids.findIndex(x => x.slice(0, 5) == id.slice(0, 5) && !core.includes(x)), rest = k < 0 ? now.ids : now.ids.filter((_, i) => i != k); val.set(id, gain([...rest, id], 2) - gain(rest, 2)); } return val.get(id); };
     const guess = W => { let left = job.budget, v = 0; for (const x of W.map(w => ({ c: w.t.reduce((a, y) => a + y.cost, 0), v: value(w.t.at(-1).id) })).sort((a, b) => b.v / b.c - a.v / a.c)) if (x.c <= left) { left -= x.c; v += x.v; } return v; };
     const top = list.map(x => ({ ...x, g: guess(x.list) })).sort((a, b) => b.g - a.g).slice(0, 4).map(x => ({ ...x, ...rough(x.war) })).sort((a, b) => b.total - a.total)[0];
     if (!top || !mine && top.total < now.total + 0.3) break;
     swap.push({ out: top.out, in: top.in, up: top.total - now.total, own: !!mine }); now = top;
   }
   const W = now.list, { ids, price, climb } = shop(W), set0 = l => new Set(l.got.map(x => x.id)), A = set0(before.l), Z = set0(now.l);
-  const zero = W.map(() => 0), full = W.map(w => w.t.length); let { lv } = climb(zero, full, job.budget), total = gain(ids(lv));
+  const zero = W.map(() => 0), full = W.map(w => w.t.length), can = owned(W), combos = (l, n) => !n ? [[]] : l.flatMap((x, i) => combos(l.slice(i + 1), n - 1).map(y => [x, ...y]));
+  const pick = combos(can, Math.min(job.smax, can.length)), half = shop(W, 2); let best = -1;
+  if (pick.length > 1) for (const c of pick) { turn = asTurn(c); const v = gain(half.ids(half.climb(zero, full, job.budget).lv), 2); if (v > best) { best = v; now.turn = turn; } }
+  turn = pick.length > 1 ? now.turn : asTurn(pick[0]); let { lv } = climb(zero, full, job.budget), total = gain(ids(lv));
   // 組好後再試：拿掉一招（或降回白技），空出來的 PT 換別招。先各自估損失和收益，只實測最有希望的 15 種
   for (let go = true, n = 0; go && n < 6; n++) {
     go = false; let top = null; const set = (i, x) => lv.map((y, j) => j == i ? x : y), pairs = [];
@@ -118,11 +135,13 @@ export function solve(m, job) {
     }
     if (top) { ({ lv } = climb(top.t, full, job.budget)); total = gain(ids(lv)); go = true; }
   }
-  const { steps } = climb(zero, lv, Infinity), base = gain(core), last = W.map((w, i) => { const t = x => gain(ids(lv.map((n, j) => j == i ? x : n))), c = w.t.reduce((a, x) => a + x.cost, 0), up = t(w.t.length) - t(0); return { i, id: w.t.at(-1).id, up, c, v: up / c }; }), r2 = x => Math.round(x * 100) / 100 || 0;
+  const { steps } = climb(zero, lv, Infinity), bought = new Set([...core, ...lv.flatMap((n, i) => n ? [W[i].t[n - 1].id] : [])]), less = (a, b) => total - gain(ids(lv).map(x => x == a ? b : x)), last = W.map((w, i) => { const t = x => gain(ids(lv.map((n, j) => j == i ? x : n))), c = w.t.reduce((a, x) => a + x.cost, 0), up = t(w.t.length) - t(0); return { i, id: w.t.at(-1).id, up, c, v: up / c }; }), r2 = x => Math.round(x * 100) / 100 || 0;
   return {
-    sign: job.sign, name: job.name, look: job.look, inherit: job.inherit, total: r2(total - base),
+    sign: job.sign, name: job.name, look: job.look, inherit: job.inherit, own: core.slice(0, job.own.length), total: r2(total - base),
+    evo: [...job.evos.map(([o, opt]) => { const i = core.find(x => opt.includes(x)) ?? o; return [i, o, r2(i == o ? less(o, opt[0]) : less(i, o)), false, opt.filter(x => x != i)]; }), ...can.filter(x => turn.has(x[1]) && bought.has(x[1])).map(([i, o]) => [i, o, r2(less(i, o)), true, can.filter(x => !turn.has(x[1]) && bought.has(x[1])).map(x => x[0])])],
+    cp: W.map((w, i) => { const t = x => gain(ids(lv.map((n, j) => j == i ? x : n))); return [w.t[0].id, r2(t(1) - t(0))]; }),
     take: steps.map(x => [W[x.i].t[x.n - 1].id, x.cost, r2(x.up), W[x.i].f]),
-    deck: now.war, swap: swap.map(x => { const o = now.l.got.filter(g => g.from.includes(x.in) && !A.has(g.id)).sort((a, b) => b.b - a.b), g = before.l.got.filter(y => y.from.includes(x.out) && !Z.has(y.id)).sort((a, b) => b.b - a.b); return { ...x, up: r2(x.up), more: o.slice(0, 5).map(y => y.id), less: g.slice(0, 5).map(y => y.id) }; }),
+    deck: now.war, swap: swap.map(x => { const o = now.l.got.filter(g => g.from.includes(x.in) && !A.has(g.id) && !job.have.has(g.id)).sort((a, b) => b.b - a.b), g = before.l.got.filter(y => y.from.includes(x.out) && !Z.has(y.id) && !job.have.has(y.id)).sort((a, b) => b.b - a.b); return { ...x, up: r2(x.up), more: o.slice(0, 5).map(y => y.id), less: g.slice(0, 5).map(y => y.id) }; }),
     drop: last.filter(x => lv[x.i] < W[x.i].t.length).sort((a, b) => a.v - b.v).map(x => [x.id, lv[x.i] > 0]),
     weak: last.filter(x => lv[x.i] < W[x.i].t.length && W[x.i].b >= 1 && x.up < W[x.i].b / 2).sort((a, b) => W[b.i].b - W[a.i].b).map(x => [x.id, W[x.i].b, r2(x.up), x.c])
   };
@@ -134,7 +153,7 @@ if (process.argv[1]?.replaceAll('\\', '/').endsWith('tools/order.mjs')) {
     const m = await load(), [i, n, ...ev] = rest, list = jobs(m, m.EVENTS.filter(e => !ev.length || ev.includes(e.id)), rows);
     fs.writeFileSync(`node_modules/.cache/order-${i}.json`, JSON.stringify(list.filter((_, k) => k % n == i).map(j => [j.key, solve(m, j)])));
   } else {
-    await build({ stdin: { contents: `export { PREPARED, Bench, spread } from './src/core'; export * from './src/skillinfo'; export * from './src/deck'; export { seats, passes } from './src/fits'; export { getParser } from './engine/ConditionParser'; export { buildSkillData, conditionsWithActivateCountsAsRandom } from './engine/RaceSolverBuilder'; export { EVENTS } from './src/events'; export { default as skills } from './data/skills.json'; export { default as cards } from './data/cards.json'; export { default as courses } from './data/courses.json';`, resolveDir: '.' }, bundle: true, format: 'esm', outfile: bin, logLevel: 'error' });
+    await build({ stdin: { contents: `export { PREPARED, Bench, spread } from './src/core'; export * from './src/skillinfo'; export * from './src/deck'; export { seats, passes } from './src/fits'; export { getParser } from './engine/ConditionParser'; export { buildSkillData, conditionsWithActivateCountsAsRandom } from './engine/RaceSolverBuilder'; export { EVENTS } from './src/events'; export { default as skills } from './data/skills.json'; export { default as cards } from './data/cards.json'; export { default as chars } from './data/chars.json'; export { default as courses } from './data/courses.json';`, resolveDir: '.' }, bundle: true, format: 'esm', outfile: bin, logLevel: 'error' });
     const ev = [mode, ...rest].filter(Boolean), n = Math.max(1, Math.floor(os.cpus().length * 2 / 3)), t = Date.now();
     const codes = await Promise.all(Array.from({ length: n }, (_, i) => new Promise(r => spawn(process.execPath, ['tools/order.mjs', '--work', i, n, ...ev], { stdio: 'inherit' }).on('exit', r))));
     if (codes.some(c => c)) { console.error('有程序失敗', codes); process.exit(1); }

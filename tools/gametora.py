@@ -8,6 +8,7 @@
   python tools/gametora.py cards                     重產 data/cards.json（台服支援卡給哪些技能、滿凸數值）
   python tools/gametora.py who 轉折點 短途檔位        查哪些支援卡給這個技能（★＝事件必給），台服名稱要寫完整
   python tools/gametora.py evo                       重產 data/evo.json（進化技能的條件）
+  python tools/gametora.py chars                     重產 data/chars.json（角色自帶的技能、進化自哪個金技）
 """
 import datetime as D, json, pathlib, re, sys, urllib.request
 sys.stdout.reconfigure(encoding='utf-8')
@@ -113,6 +114,16 @@ def evo():
     (ROOT / 'data/evo.json').write_text('{\n' + ',\n'.join(f'"{k}":' + json.dumps(v, ensure_ascii=False) for k, v in out.items()) + '\n}\n', 'utf-8')
     print('進化條件', len(out), '個')
 
+def chars():
+    """角色衣裝自帶的技能：{「名字|衣裝」: {own: [初始＋覺醒技能], evo: {進化技能: 原本的金技}}}，只收台服有譯名的"""
+    s = usable(); g = load('skills'); out = {}
+    for x in load('character-cards'):
+        if not x.get('name_tw') or not x.get('title_tw'): continue
+        i = x['card_id']; own = [k for k in dict.fromkeys((x.get('skills_innate') or []) + (x.get('skills_awakening') or [])) if str(k) in s]
+        out[f"{x['name_tw']}|{x['title_tw'].strip('[]')}"] = {'own': own, 'evo': {k['id']: k['pre_evo']['old'] for k in g if (k.get('pre_evo') or {}).get('card_id') == i and str(k['id']) in s}}
+    (ROOT / 'data/chars.json').write_text('{\n' + ',\n'.join(f'{json.dumps(k, ensure_ascii=False)}:' + json.dumps(v, separators=(',', ':')) for k, v in out.items()) + '\n}\n', 'utf-8')
+    print('角色衣裝', len(out), '個')
+
 def choices():
     """回傳兩份：養成事件裡要選一邊的技能 {卡片ID: [[選項一的技能, 選項二的技能, ..], ..]}（各選項都給的不列），和事件給幾級提示 {卡片ID: {技能: 級數}}。友人、團隊卡最多一個金技，不用查
     事件檔的編號比字典大一個固定數，改版可能會變，所以用「解出來的技能都在卡片清單裡」自動找；找不到完全吻合的就停下來"""
@@ -156,6 +167,7 @@ if not a: print(__doc__)
 elif a[0] == 'fetch': fetch()
 elif a[0] == 'cards': cards()
 elif a[0] == 'evo': evo()
+elif a[0] == 'chars': chars()
 elif a[0] == 'who': who(a[1:])
 elif a[0] == 'event': event(*a[1:2])
 elif a[0] == 'skill': skill(a[1:])

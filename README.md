@@ -27,10 +27,10 @@
 - `node tools/check.mjs <賽道ID> [參考值.json]`：列出各跑法結果，可與參考站數字比對
 - `node tools/sweep.mjs <第幾份> <共幾份>`：全 138 條賽道健檢（開 6 份平行跑約 1.5 分鐘）
 - `node tools/deck.mjs loh13 senkou`：列出每張支援卡在這場給哪些有用的技能（事件二選一只算一邊）
-- `node tools/order.mjs [場次..]`：算每個推薦角色的技能要照什麼順序點，存到 `data/order.json`（三場約 1 分半）。先放固有、進化、四個繼承固有，再逐招選「現在加上去，每 PT 多最多身」的，最後試著替換。同時替每個角色調整卡組（只換同類型的卡，最多兩張）。改了卡組、角色、繼承或身距後要重跑，打包會提醒
+- `node tools/order.mjs [場次..]`：算每個推薦角色的技能要照什麼順序點，存到 `data/order.json`（三場約 1 分半）。先放固有、自帶技能（預設全點，不扣 PT）、進化、四個繼承固有，劇本金技選兩個進化，再逐招選「現在加上去，每 PT 多最多身」的，最後試著替換。同時替每個角色調整卡組（只換同類型的卡，最多兩張）。改了卡組、角色、繼承或身距後要重跑，打包會提醒
 - `python -X utf8 tools/icons.py <資源索引.db> <遊戲 dat 資料夾>`：從台服遊戲檔取出角色頭像、支援卡縮圖，存到 `data/icons/`。新增角色或換卡後先打包、跑這個、再打包；少圖時打包會提醒
 - `node tools/green.mjs cm40 senkou`：列出這場會發動的綠技最多的支援卡
-- `python tools/gametora.py fetch`，再跑 `cards`、`evo`：更新支援卡（含滿凸數值）和進化條件
+- `python tools/gametora.py fetch`，再跑 `cards`、`evo`、`chars`：更新支援卡（含滿凸數值）、進化條件、角色自帶技能
 - `python -X utf8 tools/build-data.py <uma-skill-tools> <uma-tools>`：遊戲更新後重產 `data/skills.json`、`courses.json`，要先 `fetch`。台服公告已改、GameTora 還沒跟上的寫在檔案裡的 `TW_*`，跟上後可刪。繼承固有取自 GameTora 技能的 `gene_version`；賽道以台服版（`history/pre_santa_anita`）為準，台服沒有的標 `jpOnly`
 
 ## 來源與授權
