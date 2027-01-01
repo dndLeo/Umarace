@@ -197,11 +197,11 @@ export function guideView(root: HTMLElement) {
 		return !x ? '' : `${deckOf(x)}${cardList(ev(), x.cards)}${goalHtml(x)}${ptHtml(x)}${startHtml(x)}${islandHtml(x)}${onsenHtml(x)}${evoHtml(x)}${x.fast.length ? `<h4>加速度技能（${advice}）</h4>${chips(x.fast.map(([n, v]) => `${n}<b class="ac">+${v}</b>`))}${accelTable}` : ''}<h4>速度技能</h4>${chips(x.speed.flat().map(gains))}${plainList('降速技（拖慢對手，算不出身距）', x.debuff)}${plainList('不用點', x.skip)}${plainList('自帶但算不出身距（回復等，看耐力需要再點）', x.plain)}`;
 	};
 	const useful = '<h3>好用的技能</h3>';
-	/** 一般技能：攻略點名的排前面，再接推薦的卡給得到的全部有效技能 */
+	/** 一般技能：攻略點名的（標「優先」）加推薦的卡給得到的全部有效技能，一起照馬身由多到少排 */
 	function basics(e: Event): Item[] {
 		const q = e.plan!.styles[S.style], all = decks[e.id + S.style]?.all ?? [];
-		const top = picks(q.must, BASIC, true), have = new Set(top.map(x => x[0])), rest = [...new Set(all)].filter(id => !have.has(id)).sort((a, b) => avg(b) - avg(a));
-		return [...top.map(([id, note, t]) => [id, plainText(note), t] as const), ...rest.map(id => [id, ''] as const)];
+		const top = picks(q.must, BASIC, true), have = new Set(top.map(x => x[0])), rest = [...new Set(all)].filter(id => !have.has(id));
+		return [...top.map(([id, note, t]) => [id, plainText(note), t] as const), ...rest.map(id => [id, ''] as const)].sort((a, b) => avg(b[0]) - avg(a[0]));
 	}
 	const charsOf = (e: Event) => e.plan!.chars.filter(c => c.style == S.style);
 	/** 點到的那隻：介紹、固有、進化、建議點的技能 */
