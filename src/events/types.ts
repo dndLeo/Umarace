@@ -11,6 +11,8 @@ export type Trap = string | [Style[], string];
 export type Plan = {
 	lead: string[], keys: string[], best: Style,
 	styles: { [k in Style]: { verdict: string, why: string, must: Pick[], good: string[], inherit: Pick[], cards?: string, deck?: CardPick[], stud?: CardPick[], stats: string } },
+	/** 加速度建議湊到多少，和 tables 的「加速要帶多少」一致 */
+	accel: string,
 	chars: Char[], stats: [string, string][], tables?: Table[], team: string[], trap: Trap[], dates?: [string, string][], sources: [string, string][]
 };
 export type Event = { id: string, kind: 'cm' | 'loh', no: number, name: string, course: number, season: number, weather: number, ground: number, est: string, jp: string, plan?: Plan };
@@ -19,3 +21,5 @@ export const GT = (kind: string, no: number): [string, string] => ['GameTora 賽
 export const KG = (name: string, id: string): [string, string] => ['kamigame ' + name, `https://kamigame.jp/umamusume/page/${id}.html`];
 /** 「開跑搶位」段落的依據，每場攻略都附上 */
 export const START: [string, string][] = [['uma.guide 走位技能（英文）', 'https://uma.guide/guides/skills-lane-movement'], ['N1729 逃馬三件套因子', 'https://n1729.com/umamusume-aoharu-leading-skills/'], ['GameWith 迴避危險', 'https://gamewith.jp/uma-musume/article/show/266304'], ['ウマ娘ラボ 開跑限速（PDM）', 'https://umamusumelabo.com/beginner/pacedownmode'], ['20マンモス 開跑限速的解除條件', 'https://note.com/200000is/n/n29b4c3df5cae'], ['ウマ娘ラボ 綠技與打好基礎', 'https://umamusumelabo.com/ikusei/chanmi-insigensen-202507']];
+/** 無人島建築順序的依據（src/island.ts），用無人島卡組的攻略附上 */
+export const ISLAND: [string, string][] = [['ウマ娘ラボ 無人島施設建設', 'https://umamusumelabo.com/beginner/mujintou-build'], ['kamigame 無人島攻略', 'https://kamigame.jp/umamusume/page/370932836061955238.html'], ['BWIKI 無人島劇本', 'https://wiki.biligame.com/umamusume/%E6%97%A0%E4%BA%BA%E5%B2%9B%E5%89%A7%E6%9C%AC%E7%AE%80%E4%BB%8B']];

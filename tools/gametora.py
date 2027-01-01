@@ -115,14 +115,25 @@ def evo():
     print('進化條件', len(out), '個')
 
 def chars():
-    """角色衣裝自帶的技能：{「名字|衣裝」: {own: [初始＋覺醒技能], evo: {進化技能: 原本的金技}}}，只收台服有譯名的"""
+    """角色衣裝自帶的技能：{「名字|衣裝」: {own: [初始＋覺醒技能], evo: {進化技能: 原本的金技}, grow: 速耐力意智的成長率%}}，只收台服有譯名的"""
     s = usable(); g = load('skills'); out = {}
     for x in load('character-cards'):
         if not x.get('name_tw') or not x.get('title_tw'): continue
         i = x['card_id']; own = [k for k in dict.fromkeys((x.get('skills_innate') or []) + (x.get('skills_awakening') or [])) if str(k) in s]
-        out[f"{x['name_tw']}|{x['title_tw'].strip('[]')}"] = {'own': own, 'evo': {k['id']: k['pre_evo']['old'] for k in g if (k.get('pre_evo') or {}).get('card_id') == i and str(k['id']) in s}}
+        out[f"{x['name_tw']}|{x['title_tw'].strip('[]')}"] = {'own': own, 'evo': {k['id']: k['pre_evo']['old'] for k in g if (k.get('pre_evo') or {}).get('card_id') == i and str(k['id']) in s}, 'grow': x['stat_bonus']}
     (ROOT / 'data/chars.json').write_text('{\n' + ',\n'.join(f'{json.dumps(k, ensure_ascii=False)}:' + json.dumps(v, separators=(',', ':')) for k, v in out.items()) + '\n}\n', 'utf-8')
     print('角色衣裝', len(out), '個')
+    # 固有（含繼承版、繼承進化）是哪匹馬自帶的：{技能: 馬名}
+    who = {k: x['name_tw'] for x in load('character-cards') if x.get('name_tw') for k in x.get('skills_unique') or []}
+    for k in g:
+        if k['id'] in who and k.get('gene_version'): who[k['gene_version']['id']] = who[k['id']]
+    who = {str(k): v for k, v in who.items() if str(k) in s}
+    # 繼承未進化那種沒有對應，用同名的固有找
+    base = {s[k]['name'].split('（')[0]: v for k, v in who.items()}
+    who.update({k: base[n] for k, v in s.items() if v['cat'] in ('unique', 'inherit') and k not in who and (n := v['name'].split('（')[0]) in base})
+    lack = [v['name'] for k, v in s.items() if v['cat'] in ('unique', 'inherit') and k not in who]
+    (ROOT / 'data/owners.json').write_text('{\n' + ',\n'.join(f'"{k}":{json.dumps(v, ensure_ascii=False)}' for k, v in sorted(who.items())) + '\n}\n', 'utf-8')
+    print('固有對馬名', len(who), '個；對不到：', '、'.join(lack) or '無')
 
 def choices():
     """回傳兩份：養成事件裡要選一邊的技能 {卡片ID: [[選項一的技能, 選項二的技能, ..], ..]}（各選項都給的不列），和事件給幾級提示 {卡片ID: {技能: 級數}}。友人、團隊卡最多一個金技，不用查

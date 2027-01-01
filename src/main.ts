@@ -1,3 +1,4 @@
+import { titleOf } from './title';
 import { courses, info, alts, load, near, Row, Info, Alt } from '@source';
 import { VENUE, condText, effText } from './text';
 import { guideView, trackHtml, place } from './guide';
@@ -97,7 +98,7 @@ function app() {
 		$('#prog').style.width = done * 100 + '%';
 		$('#prog').parentElement!.classList.toggle('ok', done >= 1);
 		const q = S.q.trim().toLowerCase(), by = S.by as 'b' | 'lo' | 'hi';
-		const ids = IDS.filter(id => S.cats.includes(kind(id)) && (!q || skills[id].name.toLowerCase().includes(q)) && (!S.eff || skills[id].eff == S.eff)
+		const ids = IDS.filter(id => S.cats.includes(kind(id)) && (!q || (skills[id].name + titleOf(skills[id])).toLowerCase().includes(q)) && (!S.eff || skills[id].eff == S.eff)
 			&& !(S.norival && skills[id].rival) && !(S.per && !skills[id].sp) && rows.has(id) && rows.get(id)!.b >= 0.005);
 		const val = (id: string, k: 'b' | 'lo' | 'hi') => rows.get(id)![k] * per(id);
 		ids.sort((a, b) => val(b, by) - val(a, by) || val(b, 'b') - val(a, 'b'));
@@ -108,7 +109,7 @@ function app() {
 		$('#body').innerHTML = ids.slice(0, S.limit).map(id => {
 			const s = skills[id], open = S.open == id, r = rows.get(id)!, fixed = r.hi - r.lo < 0.02;
 			const mark = (s.rival ? '<i title="需對手或名次條件，假設成立">*</i>' : '') + (s.premise ? '<i title="需特定前提，假設成立">†</i>' : '');
-			return `<tr class="${open ? 'open' : ''}"><th scope="row"><button type="button" data-open="${id}" aria-expanded="${open}"><b class="c-${kind(id)}"></b><span>${esc(s.name)}${mark}</span></button></th>`
+			return `<tr class="${open ? 'open' : ''}"><th scope="row"><button type="button" data-open="${id}" aria-expanded="${open}"><b class="c-${kind(id)}"></b><span>${esc(titleOf(s))}${mark}</span></button></th>`
 				+ `<td class="on" style="--h:${Math.min(val(id, 'b') / top, 1).toFixed(2)}">${val(id, 'b').toFixed(2)}</td>`
 				+ (fixed ? '<td colspan="2" class="na">固定</td>' : `<td>${val(id, 'lo').toFixed(2)}</td><td>${val(id, 'hi').toFixed(2)}</td>`) + '</tr>' + (open ? detail(id, r) : '');
 		}).join('') || `<tr><td colspan="4" class="empty">${failed ? '讀不到資料' : done < 1 ? '載入中…' : '沒有符合的技能，放寬上面的篩選試試'}</td></tr>`;

@@ -87,8 +87,8 @@ export function lowest(got: Got[], ids: number[], cards: Cards, s: Skills) {
 	return Math.round(got.reduce((a, x) => a + tiers(x, ids, cards, s).reduce((y, z) => y + z.cost, 0), 0));
 }
 
-/** PT 預算。用巴哈 LoH12 攻略（snA=15076）的三副卡組回推：全點完的實際花費約是原價 75%；精髓＋4 個繼承固有約 600；練到 7000 較充足 */
-export const PLAN = { real: 0.75, factor: 0.7, fixed: 600, have: 7000, sharp: 0.9 };
+/** PT 預算。用巴哈 LoH12 攻略（snA=15076）的三副卡組回推：全點完的實際花費約是原價 75%；精髓＋4 個繼承固有約 600，實際能繼承 6 個（父母 2＋祖父母 4），多的兩個照七折加 280；練到 7000 較充足 */
+export const PLAN = { real: 0.75, factor: 0.7, fixed: 880, uniq: 6, have: 7000, sharp: 0.9 };
 /** 卡片技能＋因子搶同一份 PT，照「每 PT 幾身」排，看哪些點得到、哪些該放掉。sharp＝有切者（全部九折） */
 export function budget(got: Got[], factors: string[], s: Skills, value: (id: string) => number, sharp = false) {
 	const k = sharp ? PLAN.sharp : 1, cost = (x: { pt: number, f: boolean }) => x.pt * (x.f ? PLAN.factor : PLAN.real) * k;

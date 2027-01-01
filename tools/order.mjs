@@ -1,4 +1,4 @@
-// 每個推薦角色的技能要照什麼順序點：只有角色固有免費先放，自帶技能（初始＋覺醒）、四個繼承固有、卡片和因子的技能一起競爭 PT，一招一招選「現在再加上去，每 PT 多最多身」的。
+// 每個推薦角色的技能要照什麼順序點：只有角色固有免費先放，自帶技能（初始＋覺醒）、六個繼承固有、卡片和因子的技能一起競爭 PT，一招一招選「現在再加上去，每 PT 多最多身」的。
 // 加速疊越多、每招效果越小，所以不能只看單招身距。結果存到 data/order.json，打包時直接讀。
 // 名次：每次模擬抽一個這種腳質常跑的名次，名次條件不合的技能那次不發動（同一次裡所有技能看同一個名次）
 // 用法：node tools/order.mjs [場次..]   不給場次就全部重算。改了攻略的 deck、stud、inherit、chars，或重算過 data/results 之後要重跑（打包會提醒）
@@ -7,7 +7,7 @@
 import { build } from 'esbuild'; import { spawn } from 'node:child_process'; import { createHash } from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os';
 const FILE = 'data/order.json', bin = 'node_modules/.cache/order.mjs', N = 40, [mode, ...rest] = process.argv.slice(2);
 /** 智力以外照攻略目標；和 stamina.mjs 的預設相同 */
-const STAT = { speed: 1850, stamina: 1400, power: 1700, guts: 1200, wisdom: 1300 };
+const STAT = { speed: 1850, stamina: 1400, power: 1700, guts: 1600, wisdom: 1300 };
 export const sign = (job, code) => createHash('sha1').update(JSON.stringify(job) + code).digest('hex').slice(0, 10);
 
 /** 要算的工作：每場、每腳質、每個推薦角色一份；沒有推薦角色的腳質算一份不含固有的 */
@@ -18,8 +18,9 @@ export function jobs(m, events, rowsOf) {
     const r = rowsOf(e)[st], start = Date.parse(e.est.replaceAll('/', '-').replace(/-(\d)(?!\d)/g, '-0$1')), fresh = Object.keys(cards).map(Number).filter(c => { const t = Date.parse(cards[c].date); return cards[c].rare == 3 && !['friend', 'group'].includes(cards[c].type) && t < start && t >= start - YEAR; }), row = id => r[id] && { b: r[id][0], lo: r[id][1] ?? r[id][0], hi: r[id][2] ?? r[id][0] }, base = lineup(e, st, cards, m.table, row), price = l => wares(l, m.table).map(w => ({ ...w, b: row(w.t.at(-1).id).b })), full = price(base);
     const who = e.plan.chars.filter(c => c.style == st);
     for (const c of who.length ? who : [{ name: '', look: '' }]) {
-      // 繼承固有：照攻略順序取四個，自己的固有不能繼承
-      const inherit = q.inherit.filter(([n]) => !(c.own && n.startsWith(c.own))).map(([n]) => find(n, 'inherit')).filter(Boolean).slice(0, 4);
+      // 繼承固有：六個（父母 2＋祖父母 4）。攻略排最前面的兩個當父母，其餘照「身距 × 常跑名次會發動的比例」取四個；自己的固有不能繼承
+      const [lo, hi] = seats(e, st), spots = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i), worth = i => (row(i)?.b ?? 0) * spots.filter(p => passes(m.table[i], e, p)).length / spots.length;
+      const can = q.inherit.filter(([n]) => !(c.own && n.startsWith(c.own))).map(([n]) => find(n, 'inherit')).filter(Boolean), inherit = [...can.slice(0, 2), ...can.slice(2).sort((x, y) => worth(y) - worth(x))].slice(0, PLAN.uniq);
       // 自帶技能：同系列只算最高階；同一個金技只能進化成一種，先取身距高的，solve 再用整套試其他種
       const kit = m.chars[`${c.name}|${c.look}`] ?? { own: [], evo: {} }, ser = i => String(i).slice(0, 5), turned = new Map(), evos = [];
       for (const o of new Set(Object.values(kit.evo))) { const opt = Object.keys(kit.evo).filter(i => kit.evo[i] == o && row(i)?.b > 0).sort((a, b) => row(b).b - row(a).b); if (opt.length) { turned.set(ser(o), opt[0]); evos.push([String(o), opt]); } }
@@ -36,7 +37,7 @@ export function jobs(m, events, rowsOf) {
       }, list = trim(full);
       // 名次條件：[會發動的名次]，沒有條件的不列
       const [a, b] = seats(e, st), seat = Array.from({ length: b - a + 1 }, (_, i) => a + i), all = [...own, ...evos.flatMap(x => [x[0], ...x[1]]), ...sevo.map(x => x[0]), ...inherit, ...list.flatMap(w => w.t.map(t => t.id))], ranks = ids => Object.fromEntries(ids.map(i => [i, seat.filter(p => passes(m.table[i], e, p))]).filter(x => x[1].length < seat.length)), rank = ranks(all);
-      const job = { key: `${e.id}${st}`, name: c.name, look: c.look, course: e.course, st, own, evos, hold: evos.map(x => x[0]).filter(o => row(o)?.b > 0), sevo, smax: scen?.max ?? 0, inherit, seat, rank, budget: PLAN.have - PLAN.fixed + Math.round(4 * 200 * PLAN.factor), list, war: base.war, keep: q.deck.filter(x => x[1] == '必備').map(x => x[0]), subs: q.deck.filter(x => x[1] == '替換').map(x => x[0]) };
+      const job = { key: `${e.id}${st}`, name: c.name, look: c.look, course: e.course, st, own, evos, hold: evos.map(x => x[0]).filter(o => row(o)?.b > 0), sevo, smax: scen?.max ?? 0, inherit, seat, rank, budget: PLAN.have - PLAN.fixed + Math.round(PLAN.uniq * 200 * PLAN.factor), list, war: base.war, keep: q.deck.filter(x => x[1] == '必備').map(x => x[0]), subs: q.deck.filter(x => x[1] == '替換').map(x => x[0]) };
       out.push({
         ...job, sign: sign([job, all.map(i => skills[i].alternatives), q.must.map(x => x[0]), [...new Set([...fresh, ...base.war, ...job.subs])].map(c => [c, cards[c]])], code), fresh, base, ranks, have,
         fit: war => { const l = lineup(e, st, cards, m.table, row, war); return { l, list: trim(price(l)) }; },
