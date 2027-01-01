@@ -192,7 +192,7 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 		}
 		const block = (name: string, l: string[]) => l.length ? `<h3>${name}</h3><ul class="sk">${l.join('')}</ul>` : '', left = +S.pt - p.spent;
 		const rest = [...p.rest].sort((a, b) => b[1] - a[1]).map(([i, v, c]) => `<li>${esc(nameOf(list[i].t[list[i].t.length - 1].id))}<span class="ac">${num(c)} PT<b>${up(v)}</b></span></li>`), skip = idle.map(l => `<li>${esc(label(l))}<small>（${esc(useless(l))}）</small></li>`);
-		$('#p-out').innerHTML = `<div class="box"><h2>推薦點法</h2><dl class="sum"><div><dt>期望快</dt><dd>${p.total.toFixed(2)}<small>身</small></dd></div><div><dt>花費</dt><dd>${num(p.spent)}<small>PT</small></dd></div><div><dt>剩下</dt><dd>${num(left)}<small>PT</small></dd></div></dl>${fixed.n ? `<p class="sub">花費已包含你指定必點的 ${fixed.n} 招，共 ${num(fixed.pt)} PT。</p>` : ''}${block('加速度技能', part.fast)}${block('速度技能', part.slow)}${p.steps.length ? '' : '<p class="sub">這些 PT 不夠點任何有用的技能。</p>'}
+		$('#p-out').innerHTML = `<div class="box"><h2>推薦點法</h2><dl class="sum"><div><dt>期望</dt><dd>${p.total.toFixed(2)}<small>身</small></dd></div><div><dt>花費</dt><dd>${num(p.spent)}<small>PT</small></dd></div><div><dt>剩下</dt><dd>${num(left)}<small>PT</small></dd></div></dl>${fixed.n ? `<p class="sub">花費已包含你指定必點的 ${fixed.n} 招，共 ${num(fixed.pt)} PT。</p>` : ''}${block('加速度技能', part.fast)}${block('速度技能', part.slow)}${p.steps.length ? '' : '<p class="sub">這些 PT 不夠點任何有用的技能。</p>'}
 ${rest.length || skip.length ? `<details class="more"><summary>沒點的技能（${rest.length + skip.length}）</summary>${rest.length ? `<p class="sub">數字是照上面點完後，再加這一招會多幾身。</p><ul class="sk">${rest.join('')}</ul>` : ''}${skip.length ? `<h3>這場不算身距的</h3><ul class="sk">${skip.join('')}</ul>` : ''}</details>` : ''}</div>`;
 	}
 
