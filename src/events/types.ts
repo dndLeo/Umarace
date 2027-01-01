@@ -6,10 +6,12 @@ export type Char = { name: string, look: string, style: Style, tier: string, dat
 export type Use = '必備' | '優先' | '自由' | '替換';
 export type CardPick = [number, Use, string, string?];
 export type Table = { title: string, head: string[], rows: string[][], notes: string[] };
+/** 別拿的技能：純文字＝四種腳質都顯示；只有某些腳質用得到的技能寫成 [腳質, 文字] */
+export type Trap = string | [Style[], string];
 export type Plan = {
 	lead: string[], keys: string[], best: Style,
 	styles: { [k in Style]: { verdict: string, why: string, must: Pick[], good: string[], inherit: Pick[], cards?: string, deck?: CardPick[], stud?: CardPick[], stats: string } },
-	chars: Char[], stats: [string, string][], tables?: Table[], team: string[], trap: string[], dates?: [string, string][], sources: [string, string][]
+	chars: Char[], stats: [string, string][], tables?: Table[], team: string[], trap: Trap[], dates?: [string, string][], sources: [string, string][]
 };
 export type Event = { id: string, kind: 'cm' | 'loh', no: number, name: string, course: number, season: number, weather: number, ground: number, est: string, jp: string, plan?: Plan };
 

@@ -142,17 +142,16 @@ ${rich.length ? `<p>這場綠技多的卡（戰馬、種馬都能用）：</p><u
 	// 技能順序：先點、接著點、PT 不夠先放掉、不用點
 	/** 推薦進化的粉技：自帶金技各選一種，劇本金技最多選兩個 */
 	function evoHtml(x: (typeof order)[string][number]) {
-		const list = (s: boolean) => x.evo.filter(y => y[3] == s), item = ([n, o, up, s, rest, cond]: (typeof x.evo)[number]) => n == o ? `<li><b>${o}</b><span>不要進化，進化成「${rest.join('」「')}」會少 ${up.toFixed(2)} 身</span></li>` : `<li><b>${n}</b><span>${o} 進化，${up >= 0.01 ? `整套多 ${up.toFixed(2)} 身` : '整套沒有更快'}</span>${!s && rest.length ? `<small>只能選一種，不選「${rest.join('」「')}」</small>` : ''}${cond ? `<small>條件：${esc(cond)}</small>` : ''}</li>`;
+		const list = (s: boolean) => x.evo.filter(y => y[3] == s), item = ([n, o, up, s, rest, cond]: (typeof x.evo)[number]) => up == null ? `<li><b>${n}</b><span>${o} 進化。這個金技 CP 值不夠，PT 有剩再點</span>${cond ? `<small>條件：${esc(cond)}</small>` : ''}</li>` : n == o ? `<li><b>${o}</b><span>不要進化，進化成「${rest.join('」「')}」會少 ${up.toFixed(2)} 身</span></li>` : `<li><b>${n}</b><span>${o} 進化，${up >= 0.01 ? `整套多 ${up.toFixed(2)} 身` : '整套沒有更快'}</span>${!s && rest.length ? `<small>只能選一種，不選「${rest.join('」「')}」</small>` : ''}${cond ? `<small>條件：${esc(cond)}</small>` : ''}</li>`;
 		const mine = list(false), sc = list(true), left = sc[0]?.[4] ?? [];
 		return `<h4>推薦進化的粉技</h4>${mine.length ? `<p class="sub">自帶金技（同一個金技只能選一種）</p><ul class="evo">${mine.map(item).join('')}</ul>` : ''}${x.other.map(([o, a]) => `<p class="sub">「${o}」進化成「${a.join('」「')}」算不出身距，不影響速度。</p>`).join('')}${x.scen ? sc.length ? `<p class="sub">${x.scen[0]}劇本（最多進化 ${x.scen[1]} 個）</p><ul class="evo">${sc.map(item).join('')}</ul>${left.length ? `<p class="sub">「${left.join('」「')}」也能進化，但名額給上面的比較快。</p>` : ''}` : `<p class="sub">${x.scen[0]}劇本的粉技限${x.scen[2]}，這場沒有可推薦的，劇本金技不要進化。</p>` : ''}${x.evo.length ? '<p class="sub">條件用「；」分開的都要達成，「或」只要其中一個。</p>' : ''}`;
 	}
 
 	const skillOrder = (x?: (typeof order)[string][number]) => {
 		let at = 0;
-		const marks = (a: [string, boolean][]) => `<ul class="sk">${a.map(([n, acc]) => `<li${acc ? ' class="acc"' : ''}>${acc ? '<b>加速</b>' : ''}${n}</li>`).join('')}</ul>`;
 		const chips = (a: string[]) => `<ol class="sk" style="counter-reset:n ${(at += a.length) - a.length}">${a.map(n => `<li>${n}</li>`).join('')}</ol>`;
-		return !x ? '' : `${deckOf(x)}${evoHtml(x)}${x.own.length ? `<h4>自帶技能（預設全點）</h4>${marks(x.own)}` : ''}${x.inherit.length ? `<h4>繼承固有</h4>${marks(x.inherit)}` : ''}${x.fast.length ? `<h4>先補加速</h4>${chips(x.fast)}` : `<p class="sub">${x.own.some(y => y[1]) ? '加速靠自帶和繼承就夠，' : ''}卡片和因子沒有值得先點的加速技。</p>`}<h4>再點速度（CP 值高到低）</h4>${chips(x.first)}${x.next.length ? `<h4>接著點</h4>${chips(x.next)}` : ''}${x.last.length ? `<h4>PT 不夠先放掉（由左到右放）</h4><p>${x.last.join('、')}</p>` : ''}${x.skip.length ? `<h4>不用點</h4><p>${x.skip.join('、')}</p>` : ''}${x.weak.length ? `<h4>單看很高，一起帶就縮水</h4><p>${x.weak.map(([n, b, u, c]) => `${n}（單獨 ${b.toFixed(2)} 身，疊上去只多 ${u.toFixed(2)} 身，要 ${c} PT）`).join('、')}</p>` : ''}
-<p class="sub">先放好角色固有、自帶技能、進化和四個繼承固有，再逐招算「加上去還能多幾身」除以 PT（CP 值），由高到低排；有用的加速技一律先點。自帶技能的 PT 沒有從總 PT 扣掉。看名次的技能，常跑的名次合不上時不算發動。</p>`;
+		return !x ? '' : `${deckOf(x)}${evoHtml(x)}${x.fast.length ? `<h4>先點加速</h4>${chips(x.fast)}` : ''}<h4>再點速度（CP 值高到低）</h4>${chips(x.first)}${x.next.length ? `<h4>接著點</h4>${chips(x.next)}` : ''}${x.last.length ? `<h4>PT 不夠先放掉（由左到右放）</h4><p>${x.last.join('、')}</p>` : ''}${x.skip.length ? `<h4>不用點</h4><p>${x.skip.join('、')}</p>` : ''}${x.plain.length ? `<h4>自帶但算不出身距</h4><p>${x.plain.join('、')}（回復等技能，看耐力需要再點）</p>` : ''}${x.weak.length ? `<h4>單看很高，一起帶就縮水</h4><p>${x.weak.map(([n, b, u, c]) => `${n}（單獨 ${b.toFixed(2)} 身，疊上去只多 ${u.toFixed(2)} 身，要 ${c} PT）`).join('、')}</p>` : ''}
+<p class="sub">只有角色固有免費，自帶技能、繼承固有、卡片和因子一起逐招算「加上去還能多幾身」除以 PT（CP 值），由高到低排；有用的加速技一律先點。自帶技能照原價、繼承固有照七折算進總 PT。看名次的技能，常跑的名次合不上時不算發動。</p>`;
 	};
 	const useful = (e: Event) => `<h3>好用的技能</h3>${decks[e.id + S.style] ? '<p class="sub">推薦的戰馬卡、種馬卡給得到的有效技能全部列出，小字是哪張卡給的。種馬卡的要做成因子再繼承。</p>' : ''}`;
 	/** 一般技能：攻略點名的排前面，再接卡片給得到的全部有效技能 */
@@ -222,6 +221,7 @@ ${d.none.length ? `<p class="sub">也有用，但沒有支援卡給：${d.none.j
 	function draw() {
 		const e = ev(), c = courses[e.course], p = e.plan;
 		const li = (x: string[]) => `<ul>${x.map(t => `<li>${t}</li>`).join('')}</ul>`, dl = (x: [string, string][]) => `<dl>${x.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
+		const trap = (p?.trap ?? []).flatMap(t => typeof t == 'string' ? [t] : t[0].includes(S.style) ? [t[1]] : []);
 		const title = (x: Event) => `第${x.no}屆${x.name ? ' ' + x.name : ''}`;
 		root.innerHTML = `<h1>賽事攻略</h1>
 <div class="styles kinds" role="group" aria-label="賽事種類">${(['cm', 'loh'] as const).map(k => `<button type="button" data-kind="${k}" aria-pressed="${S.kind == k}">${KIND[k]}</button>`).join('')}</div>
@@ -239,7 +239,7 @@ ${li(p ? p.keys : analyze(c, e.course))}
 <div class="styles" role="group" aria-label="腳質">${(Object.keys(NAME) as Style[]).map(k => `<button type="button" data-gstyle="${k}" aria-pressed="${S.style == k}">${NAME[k][0]}<small>${p ? p.styles[k].verdict : NAME[k][1]}</small></button>`).join('')}</div>
 <section>${panel(e)}</section>
 <p class="sub">數字是單獨帶這一招比不帶快幾身（1 身＝2.5m），假設條件有成立、體力足夠、場地良好、智力 1300。名次以${e.kind == 'cm' ? ' 9 匹' : ' 12 匹'}計。不能直接把數字相加。</p>
-${p ? `<h2>能力值目標</h2>${dl(p.stats)}${(p.tables ?? []).map(t => `<h2>${t.title}</h2><table class="info"><thead><tr>${t.head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${t.rows.map(([a, ...r]) => `<tr><th scope="row">${a}</th>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>${li(t.notes)}`).join('')}<h2>隊伍怎麼組</h2>${li(p.team)}<h2>別拿的技能</h2>${li(p.trap)}${p.dates ? `<h2>近期要注意</h2>${dl(p.dates)}` : ''}` : ''}
+${p ? `<h2>能力值目標</h2>${dl(p.stats)}${(p.tables ?? []).map(t => `<h2>${t.title}</h2><table class="info"><thead><tr>${t.head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${t.rows.map(([a, ...r]) => `<tr><th scope="row">${a}</th>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>${li(t.notes)}`).join('')}<h2>隊伍怎麼組</h2>${li(p.team)}${trap.length ? `<h2>別拿的技能（${NAME[S.style][1]}）</h2>${li(trap)}` : ''}${p.dates ? `<h2>近期要注意</h2>${dl(p.dates)}` : ''}` : ''}
 <footer><details><summary>資料來源</summary><p>${(p ? p.sources : [['GameTora 賽事資料', `https://gametora.com/zh-tw/umamusume/events/${e.kind == 'cm' ? 'champions-meeting?cm=' : 'league-of-heroes?loh='}${e.no}`]]).map(([t, u]) => `<a href="${u}">${t}</a>`).join('、')}</p></details></footer>`;
 	}
 	const go = () => { fetchRows(); draw(); try { history.replaceState(null, '', '#' + S.id); } catch {} };

@@ -8,8 +8,8 @@ import { jobs } from './order.mjs';
 const read = f => fs.readFileSync(f, 'utf8'), write = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
 const courses = JSON.parse(read('data/courses.json')), results = Object.fromEntries(Object.keys(courses).map(c => [c, read(`data/results/${c}.json`)]));
 
-await build({ stdin: { contents: `export { PREPARED } from './src/core'; export * from './src/skillinfo'; export * from './src/pack'; export { EVENTS } from './src/events'; export * from './src/deck'; export { seats, passes } from './src/fits'; export { default as cards } from './data/cards.json'; export { default as chars } from './data/chars.json'; export { default as skills } from './data/skills.json';`, resolveDir: '.' }, bundle: true, format: 'esm', outfile: 'node_modules/.cache/info.mjs', logLevel: 'error' });
-const info = await import('../node_modules/.cache/info.mjs'), { PREPARED, infoOf, altsOf, skills, pack, unpack, KEYS, EVENTS, cards, chars, pool, settleWar, settleStud, wants, gaps, sources, gainOf, steady, budget, lowest, TYPE, usable, greens, scenarioOf, greenScore, gives, startIds, BASE, LIKE, MOVE, PLAN } = info;
+await build({ stdin: { contents: `export { PREPARED } from './src/core'; export * from './src/skillinfo'; export * from './src/pack'; export { EVENTS } from './src/events'; export * from './src/deck'; export { seats, passes, reachable } from './src/fits'; export { default as cards } from './data/cards.json'; export { default as chars } from './data/chars.json'; export { default as skills } from './data/skills.json';`, resolveDir: '.' }, bundle: true, format: 'esm', outfile: 'node_modules/.cache/info.mjs', logLevel: 'error' });
+const info = await import('../node_modules/.cache/info.mjs'), { PREPARED, infoOf, altsOf, skills, pack, unpack, KEYS, EVENTS, cards, chars, pool, settleWar, settleStud, wants, gaps, sources, gainOf, steady, budget, lowest, TYPE, usable, greens, scenarioOf, greenScore, gives, startIds, reachable, BASE, LIKE, MOVE, PLAN } = info;
 const ids = Object.keys(PREPARED), packed = {};
 for (const [c, text] of Object.entries(results)) {
   const r = JSON.parse(text); packed[c] = pack(r, ids);
@@ -27,6 +27,14 @@ for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {
   const r = JSON.parse(results[e.course])[st], need = [...q.must.map(x => [x[0], ['gold', 'white']]), ...q.good.map(x => [x, ['gold', 'white']]), ...q.inherit.map(x => [x[0], ['inherit']]),
     ...e.plan.chars.filter(c => c.style == st).flatMap(c => [...(c.own ? [[c.own, ['unique']]] : []), ...(c.evo ?? []).map(n => [n, ['evo']])])];
   for (const [n, cats] of need) { const id = ids.find(i => table[i].name == n && cats.includes(table[i].cat)); if (!id || !r[id]) wrong.push(`${e.id} ${st} ${n}${id ? ' 沒有身距' : ' 查不到'}`); }
+}
+// 「別拿的技能」只列這種腳質用得到的：跑法條件或名次對不上，就該寫成 [腳質, 文字]
+for (const e of EVENTS) for (const t of e.plan?.trap ?? []) {
+  const [on, text] = typeof t == 'string' ? [KEYS, t] : t, head = text.match(/<b>(.*?)<\/b>/)?.[1] ?? '';
+  for (const id of ids) if (head.includes(table[id].name)) for (const st of on) {
+    const k = ['', 'nige', 'senkou', 'sasi', 'oikomi'].indexOf(st), runs = skills[id].alternatives.some(a => a.condition.split('@').some(c => { const m = c.match(/running_style==(\d)/); return !m || +m[1] == k; }));
+    if (!runs || !reachable(table[id], e, st)) wrong.push(`${e.id} 別拿的技能「${table[id].name}」${st} 本來就用不到，不該顯示`);
+  }
 }
 // 支援卡：PT、先點哪些、適合做因子的技能，打包時算好，頁面不用下載整份卡片資料
 const decks = {};
@@ -63,16 +71,16 @@ if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.pa
   const x = saved[j.key]?.find(y => y.name == j.name && y.look == j.look), n = i => table[i].name;
   if (!x) { wrong.push(`${j.key} ${j.name} 沒有技能順序，先跑 node tools/order.mjs ${j.key.match(/^[a-z]+\d+/)[0]}`); continue; }
   if (x.sign != j.sign) old.add(j.key.match(/^[a-z]+\d+/)[0]);
-  // 加速技先點：自帶的已經扣掉，剩下的 CP 值不到中位數一半就不算值得
-  const isAcc = i => ['accel', 'both'].includes(table[i]?.eff), cps = x.take.map(t => t[2] / t[1]).sort((a, b) => a - b), mid = cps[cps.length >> 1], isFast = t => isAcc(t[0]) && t[2] / t[1] >= mid / 2;
-  // 自帶技能全部列出（包含回復等沒有身距的）；進化的寫進化後的名字
-  const kit = chars[`${j.name}|${j.look}`] ?? { own: [], evo: {} }, turned = Object.fromEntries(x.evo.filter(y => !y[3]).map(y => [y[1], y[0]])), pink = Object.fromEntries(x.evo.filter(y => y[3]).map(y => [y[1], y[0]])), chip = i => [skills[i].name, isAcc(i)];
+  const kit = chars[`${j.name}|${j.look}`] ?? { own: [], evo: {} }, turned = Object.fromEntries(x.evo.filter(y => !y[3]).map(y => [y[1], y[0]])), pink = Object.fromEntries(x.evo.filter(y => y[3]).map(y => [y[1], y[0]]));
+  // 加速技先點：CP 值不到中位數一半就不算值得
+  const isAcc = i => ['accel', 'both'].includes(table[turned[i] ?? i]?.eff), cps = x.take.map(t => t[2] / t[1]).sort((a, b) => a - b), mid = cps[cps.length >> 1], isFast = t => isAcc(t[0]) && t[2] / t[1] >= mid / 2;
   const scen = scenarioOf(x.deck, cards), none = (o) => Object.keys(kit.evo).filter(y => kit.evo[y] == o).map(y => skills[y].name);
-  const kin = kit.own.map(i => turned[i] ?? String(i)).map(chip);
+  // 自帶但算不出身距的（回復等）另外列
+  const ser = i => String(i).slice(0, 5), known = new Set(j.list.map(w => ser(w.t[0].id))), plain = kit.own.filter(i => !known.has(ser(i)) && !(skills[i].cat == 'white' && kit.own.some(y => y != i && ser(y) == ser(i) && skills[y].cat == 'gold'))).map(i => skills[i].name);
   const fast = x.take.filter(isFast), rest = x.take.filter(t => !isFast(t)), cut = Math.max(10, rest.length - 6);
-  const show = ([i,,, f]) => (pink[i] ? `${skills[pink[i]].name}（${n(i)}進化）` : n(i)) + (f ? '（因子）' : '');
+  const tag = (i, k) => { const p = turned[i] && turned[i] != i ? turned[i] : pink[i]; return (p ? `${skills[p].name}（${n(i)}進化）` : n(i)) + (k && !(k == '繼承' && n(i).includes('繼承')) ? `（${k}）` : ''); }, show = ([i,,, k]) => tag(i, k);
   (order[j.key] ??= []).push({ name: x.name, look: x.look, evo: x.evo.map(([i, o, up, s, rest]) => [skills[i].name, skills[o].name, up, s, rest.map(y => skills[y].name), (s ? scen.evo.find(y => y[0] == i)[2] : evo[i]) ?? '']),
-    other: [...new Set(Object.values(kit.evo))].filter(o => !turned[o]).map(o => [skills[o].name, none(o)]), scen: scen ? [scen.name, scen.max, scen.limit] : null, own: kin, inherit: j.inherit.map(chip), fast: fast.map(show), first: rest.slice(0, 10).map(show), next: rest.slice(10, cut).map(show), last: rest.slice(cut).reverse().map(show), skip: x.drop.map(([i, w]) => n(i) + (w ? '（點到前一階就好）' : '')), deck: x.deck.map(c => [c, cards[c].name, TYPE[cards[c].type], x.swap.some(w => w.in == c)]), swap: x.swap.map(w => ({ out: cards[w.out].name, in: cards[w.in].name, day: cards[w.in].date, est: cards[w.in].est ?? 0, up: w.up, own: w.own, more: w.more.map(n), less: w.less.map(n) })), weak: x.weak.slice(0, 3).map(([i, b, u, c]) => [n(i), b, u, c]) });
+    other: [...new Set(Object.values(kit.evo))].filter(o => !turned[o]).map(o => [skills[o].name, none(o)]), scen: scen ? [scen.name, scen.max, scen.limit] : null, plain, fast: fast.map(show), first: rest.slice(0, 10).map(show), next: rest.slice(10, cut).map(show), last: rest.slice(cut).reverse().map(show), skip: x.drop.map(([i, w, k]) => tag(i, k) + (w ? '（點到前一階就好）' : '')), deck: x.deck.map(c => [c, cards[c].name, TYPE[cards[c].type], x.swap.some(w => w.in == c)]), swap: x.swap.map(w => ({ out: cards[w.out].name, in: cards[w.in].name, day: cards[w.in].date, est: cards[w.in].est ?? 0, up: w.up, own: w.own, more: w.more.map(n), less: w.less.map(n) })), weak: x.weak.slice(0, 3).map(([i, b, u, c]) => [n(i), b, u, c]) });
 }
 // 因子：加速技照原本的身距順序、不排 CP；其他照 CP 值（疊上去多幾身 ÷ 因子的花費）由高到低，取這種腳質所有推薦角色的平均
 for (const [key, d] of Object.entries(decks)) { const all = d.factors.map(([i, f]) => {

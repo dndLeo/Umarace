@@ -5,8 +5,8 @@ declare module 'virtual:decks' {
 	const decks: { [key: string]: Deck };
 	export default decks;
 }
-/** 每個推薦角色的技能順序（tools/order.mjs 算的）。evo＝推薦進化：[粉技, 原本的金技, 多幾身, 是不是劇本的, 沒選的, 條件]；other＝進化後算不出身距的金技；scen＝劇本 [名稱, 最多進化幾個, 距離限制]；own＝自帶技能、inherit＝繼承固有：[名稱, 有沒有加速]；fast＝最先點的加速技；first＝再來點的；next＝接著點；last＝PT 不夠從這裡放掉；skip＝不用點；weak＝[技能, 單獨幾身, 疊上去幾身, PT] */
-declare module 'virtual:order' { const order: { [key: string]: { name: string, look: string, deck: [number, string, string, boolean][], swap: { out: string, in: string, day: string, est: number, up: number, own: boolean, more: string[], less: string[] }[], evo: [string, string, number, boolean, string[], string][], other: [string, string[]][], scen: [string, number, string] | null, own: [string, boolean][], inherit: [string, boolean][], fast: string[], first: string[], next: string[], last: string[], skip: string[], weak: [string, number, number, number][] }[] }; export default order; }
+/** 每個推薦角色的技能順序（tools/order.mjs 算的）。evo＝推薦進化：[粉技, 原本的金技, 多幾身, 是不是劇本的, 沒選的, 條件]；other＝進化後算不出身距的金技；scen＝劇本 [名稱, 最多進化幾個, 距離限制]；plain＝自帶但算不出身距的；fast＝最先點的加速技；first＝再來點的；next＝接著點；last＝PT 不夠從這裡放掉；skip＝不用點；weak＝[技能, 單獨幾身, 疊上去幾身, PT] */
+declare module 'virtual:order' { const order: { [key: string]: { name: string, look: string, deck: [number, string, string, boolean][], swap: { out: string, in: string, day: string, est: number, up: number, own: boolean, more: string[], less: string[] }[], evo: [string, string, number | null, boolean, string[], string][], other: [string, string[]][], scen: [string, number, string] | null, plain: string[], fast: string[], first: string[], next: string[], last: string[], skip: string[], weak: [string, number, number, number][] }[] }; export default order; }
 /** 圖片網址：角色頭像用「名字|衣裝」查，支援卡用編號查 */
 declare module 'virtual:icons' { const icons: { [key: string]: string }; export default icons; }
 /** 攻略角色的進化技能條件：名稱 → 條件 */
