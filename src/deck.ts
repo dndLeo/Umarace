@@ -51,7 +51,7 @@ export function pool(ids: number[], cards: { [id: string]: Card }, s: Skills, ga
 }
 /** 這場、這種腳質真的用得到的身距：季節場地要符合、名次要到得了、不靠閘位人氣等運氣前提 */
 export const gainOf = (s: Skills, row: (id: string) => Row | undefined, e: Event, st: Style) => (id: string) => {
-	const x = s[id]; if (!x || x.premise && !x.env || !fits(x, e) || !reachable(x, e, st)) return 0;
+	const x = s[id]; if (!x || x.hurts && e.plan?.noDebuff || x.premise && !x.env || !fits(x, e) || !reachable(x, e, st)) return 0;
 	return row(id)?.b ?? 0;
 };
 /** 排序用：加速技位置不好就白費，取平均與最差的中間 */
@@ -90,13 +90,13 @@ export function lowest(got: Got[], ids: number[], cards: Cards, s: Skills) {
 /** PT 預算。用巴哈 LoH12 攻略（snA=15076）的三副卡組回推：全點完的實際花費約是原價 75%；精髓＋4 個繼承固有約 600，實際能繼承 6 個（父母 2＋祖父母 4），多的兩個照七折加 280；練到 7000 較充足 */
 export const PLAN = { real: 0.75, factor: 0.7, fixed: 880, uniq: 6, have: 7000, sharp: 0.9 };
 /** 卡片技能＋因子搶同一份 PT，照「每 PT 幾身」排，看哪些點得到、哪些該放掉。sharp＝有切者（全部九折） */
-export function budget(got: Got[], factors: string[], s: Skills, value: (id: string) => number, sharp = false) {
+export function budget(got: Got[], factors: string[], s: Skills, value: (id: string) => number, sharp = false, have = PLAN.have) {
 	const k = sharp ? PLAN.sharp : 1, cost = (x: { pt: number, f: boolean }) => x.pt * (x.f ? PLAN.factor : PLAN.real) * k;
 	const all = [...got.map(x => ({ id: x.id, pt: x.pt, f: false })), ...factors.map(id => ({ id, pt: s[id].sp || 0, f: true }))].sort((a, b) => value(b.id) / cost(b) - value(a.id) / cost(a));
 	const cards = Math.round(got.reduce((a, x) => a + x.pt, 0) * PLAN.real * k), total = Math.round(cards + PLAN.fixed * k);
-	let left = PLAN.have - PLAN.fixed * k; const take: typeof all = [], drop: typeof all = [];
+	let left = have - PLAN.fixed * k; const take: typeof all = [], drop: typeof all = [];
 	for (const x of all) if (cost(x) <= left) { left -= cost(x); take.push(x); } else drop.push(x);
-	return { cards, total, spare: PLAN.have - total, take: take.filter(x => !x.f).map(x => x.id), factors: take.filter(x => x.f).map(x => x.id), drop: drop.filter(x => !x.f).map(x => x.id) };
+	return { cards, total, spare: have - total, take: take.filter(x => !x.f).map(x => x.id), factors: take.filter(x => x.f).map(x => x.id), drop: drop.filter(x => !x.f).map(x => x.id) };
 }
 
 /** 身距表用：戰馬卡、種馬卡給得到的全部有效技能，各由哪些卡給。金技的白技另列一筆；種馬只能傳白技 */
@@ -126,12 +126,13 @@ export type Order = { name: string, look: string, evo: [string, string, number |
 
 /** 劇本進化：有選中的金技、達成條件，育成完可以挑 max 個進化成粉技，和角色自己的進化分開算。用卡組裡的友人卡判斷是哪個劇本 */
 const island = '最終評價會拿到「大好評」', all = '每次無人島評價會都拿到「大好評」', bath = '第 3 次湯浴會拿到「好湯」以上', baths = '每次湯浴會都拿到「好湯」以上';
-export const SCENARIO: { name: string, friend: string, max: number, limit: string, evo: [string, string, string][] }[] = [{
+export const SCENARIO: { name: string, friend: string, max: number, limit: string, have?: number, pt?: string, evo: [string, string, string][] }[] = [{
 	name: '無人島', friend: '塔可拜茵', max: 2, limit: '中、長距離',
 	evo: [['411011', '203651', `學 2 個中距離或長距離技能；${island}`], ['411021', '203661', `學 2 個中距離或長距離技能；${island}`], ['411031', '202721', all], ['411041', '200511', all], ['411051', '202101', `學 2 個中距離技能；${island}`], ['411061', '200721', `學 2 個中距離技能；${island}`]]
 }, {
 	// 進化技能和部分金技台服還沒譯名，暫用名稱在 tools/soon.py
-	name: '溫泉鄉', friend: '保科健子', max: 2, limit: '',
+	// PT：推薦卡組都是滿凸強卡，用日服強卡的實績 8000（一般卡約 7000）
+	name: '溫泉鄉', friend: '保科健子', max: 2, limit: '', have: 8000, pt: '7000～8300',
 	evo: [['412011', '201662', baths], ['412021', '200531', `學 2 個逃馬技能；${bath}`], ['412031', '204001', `學 2 個先行技能；${bath}`], ['412041', '202791', baths], ['412051', '203361', `學 2 個差馬或追馬技能；${bath}`]]
 }];
 export const scenarioOf = (war: number[], cards: { [id: string]: Card }) => SCENARIO.find(s => war.some(c => cards[c].name == s.friend));

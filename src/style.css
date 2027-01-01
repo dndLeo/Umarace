@@ -50,7 +50,13 @@ footer{margin-top:28px;font-size:13px}footer p+p{margin-top:6px}a{color:var(--on
 .tabs button{padding:9px 14px;min-height:44px;font-weight:600;color:var(--sub);border-bottom:3px solid transparent;margin-bottom:-1px}.tabs button[aria-pressed=true]{color:var(--on);border-color:var(--on)}
 .guide{max-width:720px}.guide h2{margin:28px 0 8px}.guide h3{font-size:17px;margin:16px 0 4px}.guide h4{font-size:14px;margin:16px 0 2px;color:var(--sub)}
 .guide h3 em{font-style:normal;font-size:13px;margin-left:8px;color:var(--on)}.guide p+p{margin-top:8px}.guide ul{margin:6px 0;padding-left:1.3em}.guide li+li{margin-top:5px}
-.kinds button{font-size:15px;min-height:44px}.pick{display:block;margin-top:12px;font-size:13px;color:var(--sub)}
+.pick{font-size:13px;color:var(--sub)}.drop{position:relative;margin-top:3px;font-size:16px;color:var(--ink)}
+.drop summary{display:flex;align-items:center;min-height:48px;padding:6px 12px;background:var(--card);border:1px solid var(--line);border-radius:8px;cursor:pointer;list-style:none}.drop summary::-webkit-details-marker{display:none}
+.drop summary::after{content:"";flex:none;width:7px;height:7px;margin:-4px 2px 0 12px;border:solid var(--sub);border-width:0 2px 2px 0;transform:rotate(45deg)}.drop[open] summary::after{margin-top:4px;transform:rotate(225deg)}
+.drop summary:focus-visible{outline:2px solid var(--on);outline-offset:2px}.drop summary>span{flex:1;min-width:0}
+.drop summary>span,.drop button{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 10px}.drop b{font-weight:600}.drop i{margin-left:auto;font-style:normal;font-size:14px;color:var(--sub);white-space:nowrap}
+.drop>div{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 4px);max-height:60vh;overflow:auto;padding:4px 0;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px #0003}
+.drop h4{margin:0;padding:8px 12px 4px;font-size:13px}.drop button{width:100%;min-height:44px;padding:8px 12px;text-align:left;align-items:center}.drop button:hover,.drop button[aria-current]{background:var(--co)}.drop button:focus-visible{outline-offset:-2px}
 .lead{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 16px;margin-top:10px!important}
 .track.spurt{height:78px;margin-top:14px}.track i{position:absolute;top:-4px;height:76px;border-left:2px dashed var(--on)}.mark{font-size:12px;color:var(--on)}
 .guide thead th{position:static;padding:4px 0;font-size:13px}.guide thead th:first-child{width:62%}.guide thead th:nth-child(2){width:15%}

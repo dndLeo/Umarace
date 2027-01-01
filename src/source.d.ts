@@ -13,7 +13,7 @@ declare module 'virtual:icons' { const icons: { [key: string]: string }; export 
 // main.ts 的資料來源。網站版用 source-files.ts（讀預先算好的檔案），單檔版用 source-single.ts（結果全在檔案裡）
 declare module '@source' {
 	export type Row = { b: number, lo: number, hi: number, x?: number };
-	export type Info = { name: string, cat: string, sp: number | null, eff: string, rival: boolean, premise: boolean, debuff: boolean, /** 固有是哪匹馬自帶的 */ who?: string, env?: [string, string, number][][], rank?: number[][] };
+	export type Info = { name: string, cat: string, sp: number | null, eff: string, rival: boolean, premise: boolean, debuff: boolean, /** 會讓別人變慢（含自己也提速的） */ hurts?: boolean, /** 固有是哪匹馬自帶的 */ who?: string, env?: [string, string, number][][], rank?: number[][] };
 	export type Alt = { evo?: string, pre: string, cond: string, baseDuration: number, effects: {type: number, target: number, modifier: number}[] };
 	export const courses: {[id: string]: any};
 	export function info(): Promise<{[id: string]: Info}>;

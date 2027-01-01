@@ -7,6 +7,7 @@
   python tools/gametora.py card  <場次> <日文名> ...   SSR 支援卡在那場開始前有沒有上線
   python tools/gametora.py cards                     重產 data/cards.json（台服支援卡給哪些技能、滿凸數值）
   python tools/gametora.py who 轉折點 短途檔位        查哪些支援卡給這個技能（★＝事件必給），台服名稱要寫完整
+  python tools/gametora.py guess cm42 スティルインラブ 神速 千里の道 ...   從別人點的技能回推卡組和大約 PT（固有不用打，◎○照打）
   python tools/gametora.py evo                       重產 data/evo.json（進化技能的條件）
   python tools/gametora.py chars                     重產 data/chars.json（角色自帶的技能、進化自哪個金技）
 """
@@ -118,9 +119,10 @@ def chars():
     """角色衣裝自帶的技能：{「名字|衣裝」: {own: [初始＋覺醒技能], evo: {進化技能: 原本的金技}, grow: 速耐力根智的成長率%}}，只收台服有譯名的"""
     s = usable(); g = load('skills'); out = {}
     for x in load('character-cards'):
-        if not x.get('name_tw') or not x.get('title_tw'): continue
-        i = x['card_id']; own = [k for k in dict.fromkeys((x.get('skills_innate') or []) + (x.get('skills_awakening') or [])) if str(k) in s]
-        out[f"{x['name_tw']}|{x['title_tw'].strip('[]')}"] = {'own': own, 'evo': {k['id']: k['pre_evo']['old'] for k in g if (k.get('pre_evo') or {}).get('card_id') == i and str(k['id']) in s}, 'grow': x['stat_bonus']}
+        i = x['card_id']; look = x.get('title_tw') or SOON_LOOKS.get(i)
+        if not x.get('name_tw') or not look: continue
+        own = [k for k in dict.fromkeys((x.get('skills_innate') or []) + (x.get('skills_awakening') or [])) if str(k) in s]
+        out[f"{x['name_tw']}|{look.strip('[]')}"] = {'own': own, 'evo': {k['id']: k['pre_evo']['old'] for k in g if (k.get('pre_evo') or {}).get('card_id') == i and str(k['id']) in s}, 'grow': x['stat_bonus']}
     (ROOT / 'data/chars.json').write_text('{\n' + ',\n'.join(f'{json.dumps(k, ensure_ascii=False)}:' + json.dumps(v, separators=(',', ':')) for k, v in out.items()) + '\n}\n', 'utf-8')
     print('角色衣裝', len(out), '個')
     # 固有（含繼承版、繼承進化）是哪匹馬自帶的：{技能: 馬名}
@@ -156,6 +158,9 @@ def choices():
             if sum(map(bool, o)) > 1: out.setdefault(c, []).append(o)
     return out, lv
 
+# 台服還沒有衣裝名、但攻略要先用到的角色：{衣裝ID: 顯示的衣裝名}
+SOON_LOOKS = {111401: 'Heroína Inocente', 100603: 'Cinderella Gray'}
+
 # 台服還沒有名稱、但攻略要先用到的卡：{卡片ID: 顯示名稱}
 SOON_CARDS = {30276: '保科健子'}
 
@@ -177,6 +182,46 @@ def cards():
     (ROOT / 'data/cards.json').write_text('{\n' + ',\n'.join(f'"{k}":' + json.dumps(v, ensure_ascii=False, separators=(',', ':')) for k, v in out.items()) + '\n}\n', 'utf-8')
     print('支援卡', len(out), '張，未上線', sum('est' in c for c in out.values()), '，事件要二選一', sum('pick' in c for c in out.values()))
 
+# 劇本送的金技，不是支援卡給的（溫泉鄉：全心全力、洞察機先的對決、絕佳良機。用三隻實戰馬都有、卡片又對不上推得）
+GIFT = {'全心全力', '洞察機先的對決', '絕佳良機'}
+
+def guess(ev, who, names):
+    """貪心找五張最能解釋這些金技的 SSR（友人卡另外帶）。金技扣掉角色自帶的；進化粉技換回原本的金技。同分看白技"""
+    g = {x['id']: x for x in load('skills')}; by = {}; s = usable(); cards_ = json.loads((ROOT / 'data/cards.json').read_text('utf-8'))
+    for i, x in g.items():
+        if x.get('rarity', 9) in (1, 2, 6) and i < 10**9: by.setdefault(x.get('jpname'), i); by.setdefault(x.get('name_tw'), i)
+    uniq = {x.get('jpname') for x in g.values() if x.get('gene_version')}
+    old = {int(a): int(b) for a, b in re.findall(r"\['(41\d{4})', '(\d{6})'", (ROOT / 'src/deck.ts').read_text('utf-8'))}
+    hit = [x for x in load('character-cards') if who in (x['name_jp'], x.get('name_tw'), str(x['card_id']))]
+    own = {i for x in hit for i in (x.get('skills_innate') or []) + (x.get('skills_awakening') or []) + (x.get('skills_event') or [])}
+    ids, lost, gene = [], [], 0
+    for n in names:
+        if n in uniq: gene += 1; continue
+        i = by.get(n)
+        if not i: lost.append(n); continue
+        ids.append((g[i].get('pre_evo') or {}).get('old') or old.get(i, i))
+    ids = list(dict.fromkeys(ids)); gold = [i for i in ids if g[i].get('rarity') == 2]; left = {i for i in gold if i not in own and (s.get(str(i)) or {}).get('name') not in GIFT}; white = {i for i in ids if g[i].get('rarity') == 1}; nm = lambda i: s.get(str(i), {}).get('name') or g[i]['jpname']
+    pool_ = {c: x for c, x in cards_.items() if x['rare'] == 3 and x['date'] < ev}; give = lambda c: set(pool_[c]['event']) | set(pool_[c]['hint']); pick = []
+    friends = [c for c in pool_ if pool_[c]['type'] in ('friend', 'group')]
+    for c in [max(friends, key=lambda c: (len(left & give(c)), pool_[c]['date']))] if friends else []:
+        print('友人　', pool_[c]['name'], c, '：', '、'.join(map(nm, left & give(c))) or '（沒有對到）'); left -= give(c)
+    while left and len(pick) < 5:
+        rest = [c for c in pool_ if c not in pick and pool_[c]['type'] not in ('friend', 'group')]; score = lambda c: (len(left & give(c)), len(white & give(c)), pool_[c]['date']); c = max(rest, key=score); got = left & give(c)
+        if not got: break
+        same = [f"{pool_[o]['name']}（{pool_[o]['type']}）" for o in rest if o != c and got <= give(o)]
+        print('可能是' if same else '推定　', pool_[c]['name'], f"（{pool_[c]['type']}）", c, '：', '、'.join(map(nm, got)), f'；白技對到 {len(white & give(c))} 招', ('；也可能是 ' + '、'.join(same[:4])) if same else ''); pick.append(c); left -= give(c)
+    # 金技對完還沒滿五張：只能看白技猜
+    if len(pick) < 5:
+        for c in sorted((c for c in pool_ if c not in pick and pool_[c]['type'] not in ('friend', 'group')), key=lambda c: -len(white & give(c) - set().union(*map(give, pick))))[:3]: print('只看白技', pool_[c]['name'], f"（{pool_[c]['type']}）", c, f'；補到 {len(white & give(c) - set().union(*map(give, pick)))} 招')
+    if left: print('沒有卡對得上（因子、活動或劇本給的）：', '、'.join(map(nm, left)))
+    if lost: print('認不出的名稱：', '、'.join(lost))
+    # 金技要先點白技；◎要先點○
+    need = set(ids)
+    for i in ids:
+        if i // 10 * 10 + 2 in g and i % 10 == 1 and g[i // 10 * 10 + 2].get('jpname'): need.add(i // 10 * 10 + 2)
+    raw = sum((s.get(str(i)) or {}).get('sp') or g[i].get('cost') or 0 for i in need)
+    print(f'技能 {len(ids) + gene} 招（繼承固有 {gene}），原價 {raw}；照平均 75% 估約 {round(raw * .75 + gene * 140, -2):.0f} PT，有切者約 {round((raw * .75 + gene * 140) * .9, -2):.0f} PT')
+
 a = sys.argv[1:]
 if not a: print(__doc__)
 elif a[0] == 'fetch': fetch()
@@ -186,8 +231,8 @@ elif a[0] == 'chars': chars()
 elif a[0] == 'who': who(a[1:])
 elif a[0] == 'event': event(*a[1:2])
 elif a[0] == 'skill': skill(a[1:])
-elif a[0] in ('char', 'card'):
+elif a[0] in ('char', 'card', 'guess'):
     est = ours()
     if a[1] not in est: sys.exit(f'沒有這一場：{a[1]}。可用：' + ' '.join(est))
-    globals()[a[0]](est[a[1]], a[2:])
+    guess(est[a[1]], a[2], a[3:]) if a[0] == 'guess' else globals()[a[0]](est[a[1]], a[2:])
 else: print(__doc__)

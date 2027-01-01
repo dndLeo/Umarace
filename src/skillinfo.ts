@@ -25,7 +25,7 @@ export function infoOf(skills: any, prepared: any) {
 	for (const id in prepared) {
 		const s = skills[id], ts = new Set(s.alternatives.flatMap((a: any) => a.effects.map((e: any) => e.type)));
 		const sp = ts.has(27) || ts.has(21) || ts.has(22), ac = ts.has(31);
-		out[id] = { name: s.name, cat: prepared[id].debuff ? 'debuff' : s.cat, sp: s.sp, eff: sp && ac ? 'both' : sp ? 'speed' : ac ? 'accel' : 'stat', ...prepared[id], env: envOf(s), rank: rankOf(s) };
+		out[id] = { name: s.name, cat: prepared[id].debuff ? 'debuff' : s.cat, sp: s.sp, eff: sp && ac ? 'both' : sp ? 'speed' : ac ? 'accel' : 'stat', ...prepared[id], env: envOf(s), rank: rankOf(s), ...(s.alternatives.some((a: any) => a.effects.some((e: any) => e.target != 1 && e.modifier < 0)) ? { hurts: true } : {}) };
 	}
 	return out;
 }

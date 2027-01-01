@@ -10,11 +10,11 @@ import type { CardPick } from './events';
 import { fits, rankRange, runners } from './fits';
 import { island, SLOTS } from './island';
 import { onsen, SPRING } from './onsen';
-import { PLAN } from './deck';
+import { PLAN, SCENARIO } from './deck';
 import { titleOf } from './title';
 
 const NAME: {[k: string]: [string, string]} = { nige: ['逃', '領頭'], senkou: ['先', '前列'], sasi: ['差', '居中'], oikomi: ['追', '後追'] };
-const KIND = { cm: '冠軍聯賽 CM', loh: 'LoH 群英聯賽' };
+const KIND = { cm: '冠軍聯賽 CM', loh: '群英聯賽 LoH' }, SHORT = { cm: 'CM', loh: 'LoH' };
 const plainText = (s: string) => s.replace(/<[^>]+>/g, '');
 /** 支援卡縮圖；名字就在旁邊，所以不用替代文字 */
 /** 這張表放在每隻馬的區域，不放頁尾 */
@@ -83,7 +83,7 @@ export function find(skills: {[id: string]: Info}, name: string, cats: string[])
 }
 
 export function guideView(root: HTMLElement) {
-	const S = { kind: 'cm' as 'cm' | 'loh', id: 'cm40', style: 'sasi' as Style, char: 0 };
+	const S = { id: 'cm40', style: 'sasi' as Style, char: 0 };
 	let skills: {[id: string]: Info} | null = null, rows: Map<string, Row> | null = null, rowsKey = '', failed = false;
 	const ev = () => EVENTS.find(e => e.id == S.id)!;
 
@@ -153,9 +153,9 @@ export function guideView(root: HTMLElement) {
 	}
 	/** 這隻馬的卡片技能、自帶技能、繼承固有全部點完要多少 PT */
 	function ptHtml(x: (typeof order)[string][number]) {
-		const near = (v: number) => Math.round(v / 50) * 50, [n, cards, m, own, raw, low] = x.pt, all = cards + own + PLAN.fixed, row = (t: string, v: number) => `<tr><th scope="row">${t}</th><td>${near(v)}</td><td>${near(v * PLAN.sharp)}</td></tr>`;
-		const left = [1, PLAN.sharp].map(k => PLAN.have - all * k).map(v => `<td>${v >= 110 ? `剩 ${near(v)}，約再點 ${Math.floor(v / 110)} 招因子` : v > -100 ? '剛好用完' : `<b>少 ${near(-v)}</b>`}</td>`).join('');
-		return `<h4>技能全點完要多少 PT</h4><table class="info"><thead><tr><th scope="col">花在哪</th><th scope="col">沒有切者</th><th scope="col">有切者</th></tr></thead><tbody>${row(`卡片的 ${n} 個有用技能`, cards)}${m ? row(`自帶的 ${m} 個有用技能`, own) : ''}${row(`精髓＋${PLAN.uniq} 個繼承固有`, PLAN.fixed)}<tr><th scope="row"><b>合計</b></th><td><b>${near(all)}</b></td><td><b>${near(all * PLAN.sharp)}</b></td></tr><tr><th scope="row">以練到 ${PLAN.have} PT 來算</th>${left}</tr></tbody></table><p class="sub">卡片技能以原價 ${raw} PT 的 75% 估（提示平均約 Lv3），切者以九折估；手上都是滿凸卡、每招都拿到提示時，卡片技能最低約 ${near(low)} PT。練得到多少 PT 因人而異，日服有玩家回報約 6000～6500，不夠就從「PT 不夠先放掉」開始少點。</p>`;
+		const near = (v: number) => Math.round(v / 50) * 50, scen = SCENARIO.find(s => s.name == x.scen?.[0]), have = scen?.have ?? PLAN.have, [n, cards, m, own, raw, low] = x.pt, all = cards + own + PLAN.fixed, row = (t: string, v: number) => `<tr><th scope="row">${t}</th><td>${near(v)}</td><td>${near(v * PLAN.sharp)}</td></tr>`;
+		const left = [1, PLAN.sharp].map(k => have - all * k).map(v => `<td>${v >= 110 ? `剩 ${near(v)}，約再點 ${Math.floor(v / 110)} 招因子` : v > -100 ? '剛好用完' : `<b>少 ${near(-v)}</b>`}</td>`).join('');
+		return `<h4>技能全點完要多少 PT</h4><table class="info"><thead><tr><th scope="col">花在哪</th><th scope="col">沒有切者</th><th scope="col">有切者</th></tr></thead><tbody>${row(`卡片的 ${n} 個有用技能`, cards)}${m ? row(`自帶的 ${m} 個有用技能`, own) : ''}${row(`精髓＋${PLAN.uniq} 個繼承固有`, PLAN.fixed)}<tr><th scope="row"><b>合計</b></th><td><b>${near(all)}</b></td><td><b>${near(all * PLAN.sharp)}</b></td></tr><tr><th scope="row">以練到 ${have} PT 來算</th>${left}</tr></tbody></table><p class="sub">卡片技能以原價 ${raw} PT 的 75% 估（提示平均約 Lv3），切者以九折估；手上都是滿凸卡、每招都拿到提示時，卡片技能最低約 ${near(low)} PT。練得到多少 PT 因人而異，日服玩家回報約 ${scen?.pt ?? '6000～6500'}，不夠就從「PT 不夠先放掉」開始少點。</p>`;
 	}
 	// 技能順序：先點、接著點、PT 不夠先放掉、不用點
 	/** 無人島五次建設：照這隻馬的六張卡排 */
@@ -168,7 +168,7 @@ export function guideView(root: HTMLElement) {
 	function onsenHtml(x: (typeof order)[string][number]) {
 		if (x.scen?.[0] != '溫泉鄉') return '';
 		const types = x.deck.map(c => c[2]), kinds = new Set(types).size;
-		return `<h4>溫泉鄉挖掘順序</h4><table class="info"><tbody>${onsen(types, courses[ev().course].distance).map((y, i) => `<tr><th scope="row" style="width:22%">第 ${i + 1} 年</th><td>${y.map(([n, note]) => `<b>${n}</b>（${SPRING[n]}）${note ? `<small>　${note}</small>` : ''}`).join('<br>')}</td></tr>`).join('')}</tbody></table><p class="sub"><b>第 3 年一開始就改挖秘湯，</b>手上的沒挖完也先放著。秘湯要卡組有 5 種以上類型才會多 3 人來練，這副有 ${kinds} 種。</p><p class="sub"><b>裝備：</b>接下來要挖的溫泉哪種地層最多，就升哪一種。</p><p class="sub"><b>入浴券最多留 3 張。</b>明晰、天翔挖好後，在目標賽前一回合泡，賽後拿的能力值和 PT 會變多。保科健子的外出在第 3 年 4 月前跑完。</p><p class="sub">溫泉名稱照日服漢字寫，台服上線後可能不同。</p>`;
+		return `<h4>溫泉鄉挖掘順序</h4><table class="info"><tbody>${onsen(types, courses[ev().course].distance).map((y, i) => `<tr><th scope="row" style="width:22%">第 ${i + 1} 年</th><td>${y.map(([n, note]) => `<b>${n}</b>（${SPRING[n]}）${note ? `<small>　${note}</small>` : ''}`).join('<br>')}</td></tr>`).join('')}</tbody></table><p class="sub"><b>第 3 年一開始就改挖秘湯，</b>手上的沒挖完先放著。裝備升接下來要挖最多的那種地層。${kinds < 5 ? `這副卡只有 ${kinds} 種類型，秘湯要 5 種才會多 3 人來練。` : ''}</p><p class="sub"><b>入浴券：</b>最多留 3 張。明晰、天翔挖好後，在目標賽前一回合用。</p><p class="sub">溫泉名稱照日服漢字，台服上線後可能不同。</p>`;
 	}
 	/** 推薦進化的粉技：自帶金技各選一種，劇本金技最多選兩個 */
 	function evoHtml(x: (typeof order)[string][number]) {
@@ -256,8 +256,7 @@ ${d.none.length ? `<p class="sub">也有用，但沒有支援卡給：${d.none.j
 		const trap = (p?.trap ?? []).flatMap(t => typeof t == 'string' ? [t] : t[0].includes(S.style) ? [t[1]] : []);
 		const title = (x: Event) => `第${x.no}屆${x.name ? ' ' + x.name : ''}`;
 		root.innerHTML = `<h1>賽事攻略</h1>
-<div class="styles kinds" role="group" aria-label="賽事種類">${(['cm', 'loh'] as const).map(k => `<button type="button" data-kind="${k}" aria-pressed="${S.kind == k}">${KIND[k]}</button>`).join('')}</div>
-<label class="pick">場次（★＝有完整攻略）<select id="event">${EVENTS.filter(x => x.kind == S.kind).map(x => `<option value="${x.id}" ${x.id == S.id ? 'selected' : ''}>${x.plan ? '★ ' : ''}${title(x)}　${place(courses[x.course])}</option>`).join('')}</select></label>
+<div class="pick"><span id="pick">場次（★＝有完整攻略）</span><details class="drop"><summary aria-labelledby="pick event"><span id="event"><b>${SHORT[e.kind]} ${title(e)}</b><i>${place(c)}</i></span></summary><div>${(['cm', 'loh'] as const).map(k => `<h4>${KIND[k]}</h4>${EVENTS.filter(x => x.kind == k).map(x => `<button type="button" data-event="${x.id}"${x.id == S.id ? ' aria-current="true"' : ''}><b>${x.plan ? '★ ' : ''}${title(x)}</b><i>${place(courses[x.course])}</i></button>`).join('')}`).join('')}</div></details></div>
 <h2>${title(e)}　${place(c)}</h2>
 ${dl([['台服日期', `預估 ${e.est} 前後，以遊戲公告為準`], ['環境', [['', '順', '逆', '', '直'][c.turn], ['季節隨機', '春', '夏', '秋', '冬'][e.season], ['天候隨機', '晴', '陰', '雨', '雪'][e.weather], ['場地隨機', '良', '稍差', '差', '極差'][e.ground]].join(' ')],
 			...(c.courseSetStatus.length ? [['賽場加成', c.courseSetStatus.map((s: number) => ['', '速度', '耐力', '力量', '意志力', '智力'][s]).join('、')] as [string, string]] : [])])}
@@ -277,16 +276,19 @@ ${p ? `${(p.tables ?? []).filter(t => t.title != STAMINA).map(t => `<h2>${t.titl
 	}
 	const go = () => { fetchRows(); draw(); try { history.replaceState(null, '', '#' + S.id); } catch {} };
 	// 有人工攻略的場次先開最推薦的腳質
-	const open = (id: string) => { const e = EVENTS.find(x => x.id == id); if (e) { S.kind = e.kind; S.id = id; S.char = 0; if (e.plan) S.style = e.plan.best; } };
+	const open = (id: string) => { const e = EVENTS.find(x => x.id == id); if (e) { S.id = id; S.char = 0; if (e.plan) S.style = e.plan.best; } };
 	root.addEventListener('click', x => {
 		const b = (x.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return;
 		const d = b.dataset;
-		if (d.kind && d.kind != S.kind) { open(EVENTS.find(e => e.kind == d.kind)!.id); go(); }
+		if (d.event) { open(d.event); go(); root.querySelector<HTMLElement>('.drop summary')!.focus(); }
 		else if (d.gstyle) { S.style = d.gstyle as Style; S.char = 0; go(); }
 		// 只換下面那塊，畫面不跳
 		else if (d.char) { S.char = +d.char; root.querySelectorAll<HTMLElement>('[data-char]').forEach(x => x.setAttribute('aria-pressed', String(x == b))); root.querySelector('#char')!.innerHTML = charHtml(ev()); }
 	});
-	root.addEventListener('change', x => { const t = x.target as HTMLSelectElement; if (t.id == 'event') { open(t.value); go(); } });
+	// 場次選單：點外面或按 Esc 收起來
+	const shut = () => root.querySelector('.drop[open]')?.removeAttribute('open');
+	document.addEventListener('click', x => { if (!(x.target as HTMLElement).closest('.drop')) shut(); });
+	root.addEventListener('keydown', x => { if (x.key == 'Escape' && root.querySelector('.drop[open]')) { shut(); root.querySelector<HTMLElement>('.drop summary')!.focus(); } });
 	info().then(x => { skills = x; draw(); }).catch(() => { failed = true; draw(); });
 	return (id?: string) => { if (id) open(id); go(); };
 }

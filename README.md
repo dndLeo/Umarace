@@ -32,6 +32,7 @@
 - `node tools/green.mjs cm40 senkou`：列出這場會發動的綠技最多的支援卡
 - `python tools/gametora.py fetch`，再跑 `cards`、`evo`、`chars`：更新支援卡（含滿凸數值）、進化條件、角色自帶技能、固有是哪匹馬的
 - `python -X utf8 tools/build-data.py <uma-skill-tools> <uma-tools>`：遊戲更新後重產 `data/skills.json`、`courses.json`，要先 `fetch`。台服公告已改、GameTora 還沒跟上的寫在檔案裡的 `TW_*`，跟上後可刪。繼承固有取自 GameTora 技能的 `gene_version`；賽道以台服版（`history/pre_santa_anita`）為準，台服沒有的標 `jpOnly`
+- `python -X utf8 tools/soon.py`：補上台服還沒譯名、攻略要先用的技能（用描述當暫用名稱），重產 `skills.json` 後要再跑，接著用 `IDS=` 補算身距（見 `tools/precompute.mjs`）
 
 ## 來源與授權
 - `engine/` 修改自 [alpha123/uma-skill-tools](https://github.com/alpha123/uma-skill-tools)（版本見 `engine/UPSTREAM_COMMIT`），修改處標 `[攻略網]`。**GPL-3.0**：公開上線時整個工具的原始碼也要以 GPL-3.0 提供。

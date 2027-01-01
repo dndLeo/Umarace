@@ -10,6 +10,8 @@ export type Table = { title: string, head: string[], rows: string[][], notes: st
 export type Trap = string | [Style[], string];
 export type Plan = {
 	lead: string[], keys: string[], best: Style,
+	/** 這場禁止降速技：會讓別人變慢的技能（含「速度吞噬者」這種自己也提速的）都不發動，不列入計算 */
+	noDebuff?: true,
 	styles: { [k in Style]: { verdict: string, why: string, must: Pick[], good: string[], inherit: Pick[], cards?: string, deck?: CardPick[], stud?: CardPick[], stats: string } },
 	/** 加速度建議湊到多少（含固有） */
 	accel: string,
@@ -26,4 +28,4 @@ export const START: [string, string][] = [['uma.guide 走位技能（英文）',
 /** 無人島建築順序的依據（src/island.ts），用無人島卡組的攻略附上 */
 export const ISLAND: [string, string][] = [['ウマ娘ラボ 無人島施設建設', 'https://umamusumelabo.com/beginner/mujintou-build'], ['kamigame 無人島攻略', 'https://kamigame.jp/umamusume/page/370932836061955238.html'], ['BWIKI 無人島劇本', 'https://wiki.biligame.com/umamusume/%E6%97%A0%E4%BA%BA%E5%B2%9B%E5%89%A7%E6%9C%AC%E7%AE%80%E4%BB%8B']];
 /** 溫泉鄉劇本的來源 */
-export const ONSEN: [string, string][] = [['kamigame 溫泉鄉挖掘順序', 'https://kamigame.jp/umamusume/page/ID_K.html'], ['Game8 溫泉鄉攻略', 'URL_G8'], ['GameWith 溫泉鄉攻略', 'URL_GW'], ['ウマ娘ラボ 溫泉鄉', 'URL_L'], ['wpstud 溫泉鄉（中文）', 'URL_W']];
+export const ONSEN: [string, string][] = [['kamigame 溫泉鄉挖掘順序', 'https://kamigame.jp/umamusume/page/394590984991723674.html'], ['Game8 溫泉鄉攻略', 'https://game8.jp/umamusume/733883'], ['GameWith 溫泉鄉攻略', 'https://gamewith.jp/uma-musume/article/show/521054'], ['ウマ娘ラボ 溫泉鄉育成', 'https://umamusumelabo.com/beginner/onsen-ikusei-kiso'], ['wpstud 溫泉鄉（中文）', 'https://www.wpstud.com/UmaMusume/UmaOnsen.htm']];

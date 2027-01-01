@@ -2,6 +2,7 @@
 import { Event, Plan } from './types';
 import { plan as cm40 } from './cm40';
 import { plan as cm41 } from './cm41';
+import { plan as cm42 } from './cm42';
 import { plan as loh13 } from './loh13';
 export * from './types';
 
@@ -11,7 +12,7 @@ const loh = (no: number, course: number, season: number, est: string, jp: string
 export const EVENTS: Event[] = [
 	cm(40, 'CLASSIC', 10807, 3, 1, 1, '2027/1/20', '2025/9/22～9/28', cm40),
 	cm(41, 'SPRINT', 10302, 3, 2, 1, '2027/2/20', '2025/10/23～10/29', cm41),
-	cm(42, 'MILE', 10903, 4, 1, 1, '2027/4/20', '2025/12/21～12/27'),
+	cm(42, 'MILE', 10903, 4, 1, 1, '2027/4/20', '2025/12/21～12/27', cm42),
 	cm(43, 'LONG', 10506, 4, 1, 1, '2027/5/22', '2026/1/22～1/28'),
 	cm(44, 'CLASSIC', 11703, 1, 1, 1, '2027/7/20', '2026/3/22～3/28'),
 	cm(45, 'DIRT', 11709, 1, 1, 1, '2027/8/21', '2026/4/23～4/29'),
