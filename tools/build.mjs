@@ -31,7 +31,9 @@ for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {
 // 「別拿的技能」只列這種腳質用得到的：跑法條件或名次對不上，就該寫成 [腳質, 文字]
 for (const e of EVENTS) for (const t of e.plan?.trap ?? []) {
   const [on, text] = typeof t == 'string' ? [KEYS, t] : t, head = text.match(/<b>(.*?)<\/b>/)?.[1] ?? '';
-  for (const id of ids) if (head.includes(table[id].name)) for (const st of on) {
+  // 「正面突破」裡也有「突破」，只認最長的名稱
+  const hit = ids.filter(id => head.includes(table[id].name)), named = hit.filter(id => !hit.some(x => table[x].name != table[id].name && table[x].name.includes(table[id].name)));
+  for (const id of named) for (const st of on) {
     const k = ['', 'nige', 'senkou', 'sasi', 'oikomi'].indexOf(st), runs = skills[id].alternatives.some(a => a.condition.split('@').some(c => { const m = c.match(/running_style==(\d)/); return !m || +m[1] == k; }));
     if (!runs || !reachable(table[id], e, st)) wrong.push(`${e.id} 別拿的技能「${table[id].name}」${st} 本來就用不到，不該顯示`);
   }
