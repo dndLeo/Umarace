@@ -190,7 +190,7 @@ export function guideView(root: HTMLElement) {
 		const chips = (a: string[]) => `<ol class="sk" style="counter-reset:n ${(at += a.length) - a.length}">${a.map(n => `<li>${small(n)}</li>`).join('')}</ol>`;
 		const gains = ([n, v]: [string, number]) => `${n}${v ? `<b class="ac">${v.toFixed(2)} 身</b>` : ''}`;
 		const plainList = (t: string, a: string[]) => a.length ? `<h4>${t}</h4><ul class="sk">${a.map(n => `<li>${small(n)}</li>`).join('')}</ul>` : '';
-		return !x ? '' : `${deckOf(x)}${cardList(ev(), x.cards)}${goalHtml(x)}${ptHtml(x)}${startHtml(x)}${islandHtml(x)}${onsenHtml(x)}${evoHtml(x)}${x.fast.length ? `<h4>先點加速（${advice}）</h4>${chips(x.fast.map(([n, v, up]) => `${n}<b class="ac">+${v}${up ? `・${up.toFixed(2)} 身` : ''}</b>`))}${accelTable}` : ''}<h4>再點速度（CP 值高到低）</h4>${chips(x.first.map(gains))}${x.next.length ? `<h4>接著點</h4>${chips(x.next.map(gains))}` : ''}${plainList('PT 不夠先放掉', x.last.map(gains))}${plainList('不用點', x.skip)}${plainList('自帶但算不出身距（回復等，看耐力需要再點）', x.plain)}`;
+		return !x ? '' : `${deckOf(x)}${cardList(ev(), x.cards)}${goalHtml(x)}${ptHtml(x)}${startHtml(x)}${islandHtml(x)}${onsenHtml(x)}${evoHtml(x)}${x.fast.length ? `<h4>先點加速（${advice}）</h4>${chips(x.fast.map(([n, v]) => `${n}<b class="ac">+${v}</b>`))}${accelTable}` : ''}<h4>再點速度（CP 值高到低）</h4>${chips(x.first.map(gains))}${x.next.length ? `<h4>接著點</h4>${chips(x.next.map(gains))}` : ''}${plainList('PT 不夠先放掉', x.last.map(gains))}${plainList('不用點', x.skip)}${plainList('自帶但算不出身距（回復等，看耐力需要再點）', x.plain)}`;
 	};
 	const useful = '<h3>好用的技能</h3>';
 	/** 一般技能：攻略點名的排前面，再接推薦的卡給得到的全部有效技能 */
