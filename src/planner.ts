@@ -75,7 +75,7 @@ export function plannerView(root: HTMLElement) {
 	/** 五圍預設：攻略的能力值目標（耐力看腳質，換過卡的馬有自己的數字） */
 	function goal(k: string): number {
 		const i = STAT.findIndex(x => x[0] == k), p = ev().plan, own = k == 'stamina' ? p?.chars.find(c => `${c.name}|${c.look}` == S.horse && c.style == S.style)?.need?.[1] : 0;
-		const m = new RegExp(`${'速耐力根智'[i]} (\\d+)`).exec(p?.styles[S.style].stats ?? ''); return +(own || m?.[1] || STAT[i][2]);
+		const m = new RegExp(`${'速耐力根智'[i]} (\\d+)`).exec(p?.styles[S.style].stats ?? ''); return parseInt(String(own || m?.[1] || STAT[i][2]));  // 「1800＋1 個金回」只取前面的耐力
 	}
 	const statOf = (k: string) => Math.min(2500, Math.max(100, Math.round(+S.stat[k]) || goal(k)));
 	/** 這招在這場算不算得出效果；回傳空字串＝算得出 */

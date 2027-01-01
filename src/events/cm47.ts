@@ -135,7 +135,7 @@ export const plan: Plan = {
 		{ name: '特別週', look: '跳躍♪富含維他命的心', style: 'sasi', tier: 'B', need: ['1800＋5 個金回', '1800＋5 個金回', 140, 405], date: '2022-12-01', own: '超級可愛♪海洋潛水', evo: ['竭盡全力的盛夏', '盛夏的總大將'], why: '固有：第 2～7 名，中盤提速。' },
 		{ name: '黃金巨匠', look: '總攬', style: 'oikomi', tier: 'B', date: '2026-06-27', own: '吾之霸道，無人能阻', evo: ['吾意即為天理', '──知敬畏，而跪伏於前'], why: '固有：剩 1000m提速。' },
 		{ name: '千明代表', look: '絢爛花道歌舞之人', style: 'oikomi', tier: 'B', date: '2026-04-30', own: '燦爛闊步', evo: ['奪目的空中特技', '看過來，好戲開始了！'], why: '固有：第 5 名以後，賽程過半提速。' },
-		{ name: '夢之旅', look: 'Snow-White Dream Road', style: 'oikomi', tier: 'B', need: ['1800＋3 個金回', '1800＋3 個金回', 140, 425], date: '2027-03-28', own: '固有［Snow-White Dream Road］', evo: ['一網打盡（夢之旅進化）', '貼身緊逼（夢之旅進化）'], why: '固有：剩 1000m提速。不能帶本人的支援卡，要換掉。' },
+		{ name: '夢之旅', look: 'Snow-White Dream Road', style: 'oikomi', tier: 'B', need: ['1800＋2 個金回', '1800＋2 個金回', 145, 480], date: '2027-03-28', own: '固有［Snow-White Dream Road］', evo: ['一網打盡（夢之旅進化）', '貼身緊逼（夢之旅進化）'], why: '固有：剩 1000m提速。不能帶本人的支援卡，要換掉。' },
 		{ name: '夢之旅', look: '夢之所歸', style: 'oikomi', tier: 'B', need: ['1800＋3 個金回', '1800＋3 個金回', 140, 425], date: '2025-10-28', own: '「那麼，願祝一路順風」', evo: ['右滿舵邁向盡頭', '如夢似幻'], why: '固有：跑完 66% 後提速。不能帶本人的支援卡，要換掉。' },
 		{ name: '凱旋芭蕾', look: '戲夢芭蕾裙', style: 'oikomi', tier: 'B', date: '2026-04-13', own: '銳不可擋的快板節奏', evo: ['華麗的飛躍', '朝空中邁進'], why: '固有：要超車，最終直線提速。' }
 	],
