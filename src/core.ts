@@ -28,7 +28,7 @@ const RIVAL = /^(order|order_rate.*|near_.*|blocked_.*|change_order_.*|is_overta
 const PREMISE: {[k: string]: (op: string, v: number) => boolean} = {
 	season: () => true, weather: () => true, ground_condition: () => true, time: () => true, grade: () => true,
 	popularity: () => true, post_number: () => true, random_lot: () => true, fan_count: () => true,
-	is_used_skill_id: () => true, is_activate_any_skill: () => true, is_activate_heal_skill: () => true,
+	is_popularity_top_character_activate_advantage_skill: () => true, is_used_skill_id: () => true, is_activate_any_skill: () => true, is_activate_heal_skill: () => true,
 	activate_count_heal: () => true, activate_count_all_team: () => true,
 	activate_count_middle: op => op == '==',
 	hp_per: op => op[0] == '<',

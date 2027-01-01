@@ -32,6 +32,7 @@
 - `node tools/order.mjs [場次..]`：算每個推薦角色的技能要照什麼順序點，存到 `data/order.json`（三場約 1 分半）。只有角色固有免費先放；自帶技能、繼承固有、卡片和因子一起競爭 PT，金技算進化後的效果（劇本金技最多兩個），逐招選「現在加上去，每 PT 多最多身」的，最後試著替換。同時替每個角色調整卡組（只換同類型的卡，最多兩張）。改了卡組、角色、繼承或身距後要重跑，打包會提醒
 - `python -X utf8 tools/roster.py`、`python -X utf8 tools/thumbs.py <資源索引.db> <遊戲的 dat 資料夾>`：更新「技能配置推薦」頁的角色清單（`data/roster.json`）和小圖（`data/thumbs/`），有新角色、新卡時跑
 - `python -X utf8 tools/icons.py <資源索引.db> <遊戲 dat 資料夾>`：從台服遊戲檔取出角色頭像、支援卡縮圖，存到 `data/icons/`。新增角色或換卡後先打包、跑這個、再打包；少圖時打包會提醒
+- `node tools/stamina.mjs <場次>`：試算每隻馬要多少耐力、一個白回和金回抵多少。會超過劇本上限時加環境變數 `CAP=1800`，改印「練到上限還要幾個金回」
 - `node tools/green.mjs cm40 senkou`：列出這場會發動的綠技最多的支援卡
 - `python tools/gametora.py fetch`，再跑 `cards`、`evo`、`chars`：更新支援卡（含滿凸數值）、進化條件、角色自帶技能、固有是哪匹馬的
 - `python -X utf8 tools/build-data.py <uma-skill-tools> <uma-tools>`：遊戲更新後重產 `data/skills.json`、`courses.json`，要先 `fetch`。台服公告已改、GameTora 還沒跟上的寫在檔案裡的 `TW_*`，跟上後可刪。繼承固有取自 GameTora 技能的 `gene_version`；賽道以台服版（`history/pre_santa_anita`）為準，台服沒有的標 `jpOnly`

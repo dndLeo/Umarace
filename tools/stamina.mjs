@@ -68,7 +68,10 @@ for (const st of Object.keys(NAME)) {
 // 追比時一個回復技抵多少耐力：白回 1.5%、金回 5.5%，都在中途發動
 const trade = (st, who) => {
   const fine = o => { let lo = 39, hi = 520; while (hi - lo > 1) { const m = lo + hi >> 1; duel(race(st, { duel: true, ...o, stamina: m * 5 })) ? hi = m : lo = m; } return hi * 5; }, a = fine({});
-  console.log(`${NAME[st]}${who} 追比全程 ${a}｜一個白回抵 ${a - fine({ heal: 1.5 })}、一個金回抵 ${a - fine({ heal: 5.5 })}`);
+  // CAP＝劇本的耐力上限：練到上限還不夠時，改算還要幾個金回（最多找到 8 個），白回、金回抵的耐力從那裡起算
+  const cap = +process.env.CAP || Infinity, more = ok => { for (let n = 0; n <= 8; n++) if (ok(race(st, { stamina: cap, heal: 5.5 * n }))) return n; return '8 個以上'; };
+  const H = a > cap ? [0, 1, 2, 3, 4, 5, 6, 7, 8].find(n => duel(race(st, { duel: true, stamina: cap, heal: 5.5 * n }))) : 0, from = H ? fine({ heal: 5.5 * H }) : a;
+  console.log(`${NAME[st]}${who} 追比全程 ${a}｜一個白回抵 ${from - fine({ heal: 5.5 * (H || 0) + 1.5 })}、一個金回抵 ${from - fine({ heal: 5.5 * (H || 0) + 5.5 })}${a > cap ? `｜練到 ${cap} 還要金回：追比全程 ${H ?? '8 個以上'}、不進溫存 ${more(r => r.full && r.left > 0.04)}` : ''}`);
 };
 for (const st of Object.keys(NAME)) trade(st, '');
 // 換過卡的馬（data/order.json 的 swap）各算一次，填進攻略 chars 的 need

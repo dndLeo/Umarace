@@ -406,6 +406,24 @@ export const Conditions: {[cond: string]: Condition} = Object.freeze({
 		}
 	}),
 	fan_count: noopImmediate,
+	// 看別隻馬、繼承數、起跑好壞的，一律當成有達成
+	succession_skill_count: noopImmediate,
+	is_used_skill_id_with_detail_one: noopImmediate,
+	// 起跑好就發動：從起跑加速結束後算起，不然和出閘加速疊在一起，馬身會被放大十幾倍
+	is_goodstart: immediate({
+		filterEq(regions: RegionList, _0: number, course: CourseData) {
+			return regions.rmap(r => r.intersect(new Region(100, course.distance)));
+		}
+	}),
+	is_popularity_top_character_activate_advantage_skill: noopErlangRandom(3, 2.0),
+	activate_count_param_skill: noopImmediate,
+	// 全速衝刺開始的瞬間：抓終盤前半
+	is_run_at_full_speed: random({
+		filterEq(regions: RegionList, _0: number, course: CourseData) {
+			const s = CourseHelpers.phaseStart(course.distance, 2), e = CourseHelpers.phaseEnd(course.distance, 2);
+			return regions.rmap(r => r.intersect(new Region(s, (s + e) / 2)));
+		}
+	}),
 	activate_count_all_team: noopImmediate,
 	// 第 n 個 200 公尺
 	furlong: immediate({
@@ -712,7 +730,7 @@ export const Conditions: {[cond: string]: Condition} = Object.freeze({
 	}),
 	is_activate_other_skill_detail: immediate({
 		filterEq(regions: RegionList, one: number, _0: CourseData, _1: HorseParameters, extra: RaceParameters) {
-			assert(one == 1, 'must be is_activate_other_skill_detail==1');
+			assert(one == 1 || one == 2, 'must be 1 or 2');
 			return [regions, (s: RaceState) => s.usedSkills.has(extra.skillId)] as [RegionList, DynamicCondition];
 		}
 	}),

@@ -92,7 +92,7 @@ for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {
 const r3 = v => Math.round(v * 1000) / 1000, accel = i => r3(Math.max(...skills[i].alternatives.map(a => a.effects.reduce((v, y) => v + (y.type == 31 && y.target == 1 ? y.modifier / 1e4 : 0), 0))));
 const order = {}, saved = JSON.parse(read('data/order.json')), old = new Set(), lists = {};
 if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.parse(results[e.course]))) {
-  const x = saved[j.key]?.find(y => y.name == j.name && y.look == j.look), n = i => table[i].name;
+  const x = saved[j.key]?.find(y => y.name == j.name && y.look == j.look), n = i => (table[i] ?? skills[i]).name; // 進化前是純回復的金技不在 table
   if (!x) { wrong.push(`${j.key} ${j.name} 沒有技能順序，先跑 node tools/order.mjs ${j.key.match(/^[a-z]+\d+/)[0]}`); continue; }
   // 換過卡的馬耐力要另外算
   { const c = EVENTS.find(e => j.key.startsWith(e.id)).plan.chars.find(c => c.style == j.st && c.name == x.name && c.look == x.look); if (c && !!c.need != x.swap.length > 0) console.warn(c.need ? '沒換卡卻寫了 need，請刪掉' : '換過卡但沒有 need，請跑 node tools/stamina.mjs', j.key, x.name); }

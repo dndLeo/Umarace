@@ -33,9 +33,9 @@ const T: {[k: string]: F} = {
 	running_style_equal_popularity_one: is('與第 1 人氣同跑法'), running_style_count_nige_otherself: () => '有領頭對手', running_style_count_senko_otherself: () => '有前列對手', running_style_count_sashi_otherself: () => '有居中對手', running_style_count_oikomi_otherself: () => '有後追對手',
 	is_other_character_activate_advantage_skill: () => '對手發動增益技能時', temptation_count: num('焦躁次數'), is_temptation: is('焦躁中', '未焦躁'), is_badstart: is('出遲', '未出遲'), hp_per: num('剩餘體力', '%'),
 	activate_count_all: num('累計發動技能', '個'), activate_count_start: num('序盤已發動', '個'), activate_count_middle: num('中盤已發動', '個'), activate_count_end_after: num('終盤已發動', '個'), activate_count_later_half: num('後半已發動', '個'), activate_count_heal: num('已發動回復技', '個'), activate_count_all_team: num('全隊已發動', '個'),
-	is_activate_any_skill: () => '其他技能發動時', is_activate_other_skill_detail: () => '本技能第一段發動後', is_activate_heal_skill: () => '回復技發動時', is_used_skill_id: () => '已發動指定技能',
+	is_activate_any_skill: () => '其他技能發動時', is_activate_other_skill_detail: v => `本技能第${v == 2 ? '二' : '一'}段發動後`, is_activate_heal_skill: () => '回復技發動時', is_used_skill_id: () => '已發動指定技能',
 	base_speed: num('速度'), base_stamina: num('耐力'), base_power: num('力量'), base_guts: num('意志力'), base_wiz: num('智力'), season: of(SEASON, '', '季'), weather: of(WEATHER, '天候'), ground_condition: of(GROUND, '場地'), time: of(TIME),
-	popularity: num('人氣'), post_number: num('閘位'), random_lot: v => `${v}% 機率`, grade: v => v == 100 ? 'G1' : `等級 ${v}`, motivation: num('幹勁'), fan_count: num('粉絲數')
+	popularity: num('人氣'), post_number: num('閘位'), random_lot: v => `${v}% 機率`, grade: v => v == 100 ? 'G1' : `等級 ${v}`, motivation: num('幹勁'), fan_count: num('粉絲數'), succession_skill_count: num('繼承技能數'), is_goodstart: () => '起跑順利', is_run_at_full_speed: () => '全速衝刺發動時', is_used_skill_id_with_detail_one: () => '已發動指定技能', is_popularity_top_character_activate_advantage_skill: () => '第 1 人氣發動技能時', activate_count_param_skill: num('能力技已發動', '個')
 };
 export function condText(raw: string) {
 	if (!raw) return '';
@@ -62,5 +62,5 @@ export function effText(a: any, dist: number) {
 	};
 	const parts = a.effects.filter((e: any) => E[e.type]).map((e: any) => (e.target != 1 ? '對手' : '') + E[e.type](e.modifier / 10000));
 	if (!parts.length) return '其他效果（不影響速度）';
-	return parts.join('、') + (a.baseDuration > 0 ? `，持續 ${+(a.baseDuration / 10000 * dist / 1000).toFixed(2)} 秒` : '');
+	return parts.join('、') + (a.baseDuration >= 1e8 ? '，持續到終點' : a.baseDuration > 0 ? `，持續 ${+(a.baseDuration / 10000 * dist / 1000).toFixed(2)} 秒` : '');
 }

@@ -1,7 +1,7 @@
 // 攻略資料格式。技能一律寫台服名稱，身距數字由程式帶入；打包時會檢查每個名稱都查得到。
 export type Pick = [string, string?];          // [技能名, 說明]
 export type Style = 'nige' | 'senkou' | 'sasi' | 'oikomi';
-export type Char = { name: string, look: string, style: Style, tier: string, date: string, why: string, own?: string, evo?: string[], /** 換過卡的馬才寫：[不進溫存, 全程追比, 一個白回抵, 一個金回抵]，照 tools/stamina.mjs 最後印的填 */ need?: [number, number, number, number] };
+export type Char = { name: string, look: string, style: Style, tier: string, date: string, why: string, own?: string, evo?: string[], /** 換過卡的馬才寫：[不進溫存, 全程追比, 一個白回抵, 一個金回抵]，照 tools/stamina.mjs 最後印的填；超過劇本上限時寫「1800＋1 個金回」 */ need?: [number | string, number | string, number, number] };
 /** 支援卡：[卡片ID, 分級, 理由, 二選一時指定要選的技能?]；沒指定就由程式挑身距最高的。名稱、上線日、給什麼技能由打包時帶入 */
 export type Use = '必備' | '優先' | '自由' | '替換';
 export type CardPick = [number, Use, string, string?];
@@ -31,3 +31,7 @@ export const START: [string, string][] = [['uma.guide 走位技能（英文）',
 export const ISLAND: [string, string][] = [['ウマ娘ラボ 無人島施設建設', 'https://umamusumelabo.com/beginner/mujintou-build'], ['kamigame 無人島攻略', 'https://kamigame.jp/umamusume/page/370932836061955238.html'], ['BWIKI 無人島劇本', 'https://wiki.biligame.com/umamusume/%E6%97%A0%E4%BA%BA%E5%B2%9B%E5%89%A7%E6%9C%AC%E7%AE%80%E4%BB%8B']];
 /** 溫泉鄉劇本的來源 */
 export const ONSEN: [string, string][] = [['kamigame 溫泉鄉挖掘順序', 'https://kamigame.jp/umamusume/page/394590984991723674.html'], ['Game8 溫泉鄉攻略', 'https://game8.jp/umamusume/733883'], ['GameWith 溫泉鄉攻略', 'https://gamewith.jp/uma-musume/article/show/521054'], ['ウマ娘ラボ 溫泉鄉育成', 'https://umamusumelabo.com/beginner/onsen-ikusei-kiso'], ['wpstud 溫泉鄉（中文）', 'https://www.wpstud.com/UmaMusume/UmaOnsen.htm']];
+/** Dreams、特雷森軒、駿大祭三個劇本的來源（台服還沒開，名稱是暫用） */
+export const DREAMS: [string, string][] = [KG('Dreams 劇本攻略', '410596894020997717')];
+export const RAMEN: [string, string][] = [KG('特雷森軒劇本攻略', '427218893275192287'), KG('特雷森軒卡組', '428924736643289151')];
+export const FEST: [string, string][] = [KG('駿大祭劇本攻略', '445485771034516181'), KG('駿大祭卡組', '445588237663094924')];
