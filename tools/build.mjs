@@ -9,7 +9,7 @@ const read = f => fs.readFileSync(f, 'utf8'), write = (f, s) => { fs.mkdirSync(p
 const courses = JSON.parse(read('data/courses.json')), results = Object.fromEntries(Object.keys(courses).map(c => [c, read(`data/results/${c}.json`)]));
 
 await build({ stdin: { contents: `export { PREPARED } from './src/core'; export * from './src/skillinfo'; export * from './src/title'; export * from './src/pack'; export { EVENTS } from './src/events'; export * from './src/deck'; export { seats, passes, reachable } from './src/fits'; export { default as cards } from './data/cards.json'; export { default as chars } from './data/chars.json'; export { default as skills } from './data/skills.json';`, resolveDir: '.' }, bundle: true, format: 'esm', outfile: 'node_modules/.cache/info.mjs', logLevel: 'error' });
-const info = await import('../node_modules/.cache/info.mjs'), { PREPARED, infoOf, titleOf, altsOf, skills, pack, unpack, KEYS, EVENTS, cards, chars, pool, settleWar, settleStud, wants, gaps, sources, gainOf, steady, budget, lowest, TYPE, usable, greens, scenarioOf, greenScore, gives, startIds, reachable, BASE, LIKE, MOVE, PLAN } = info;
+const info = await import('../node_modules/.cache/info.mjs'), { PREPARED, infoOf, titleOf, altsOf, skills, pack, unpack, KEYS, EVENTS, cards, chars, pool, settleWar, settleStud, wants, gaps, sources, gainOf, steady, budget, lowest, TYPE, usable, greens, scenarioOf, gives, startIds, reachable, BASE, LIKE, MOVE, PLAN } = info;
 const ids = Object.keys(PREPARED), packed = {};
 for (const [c, text] of Object.entries(results)) {
   const r = JSON.parse(text); packed[c] = pack(r, ids);
@@ -72,8 +72,7 @@ for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {
   const choose = (list, of, good) => Object.fromEntries(list.map(([c]) => [c, pickText(of(c).picks, c, good)]).filter(x => x[1].length));
   const from = i => sources(i, stud, stud1.cards, table), any = i => sources(i, Object.keys(cards).map(Number), cards, table).length;
   const green = c => greens(c, c.length == 1 ? { [c[0]]: own(c[0]) } : mine, skills, e, st, courses[e.course]), show = c => green(c).map(x => [x.name, x.luck]), day = e.est.replace(/\/(\d)(?!\d)/g, '/0$1').replaceAll('/', '-');
-  const rich = Object.keys(cards).map(Number).filter(c => cards[c].date < day).map(c => [c, green([c])]).filter(x => x[1].length >= 3 || x[1].filter(y => !y.luck).length >= 2).sort((a, b) => greenScore(b[1], i => row(i)?.b ?? 0) - greenScore(a[1], i => row(i)?.b ?? 0) || b[0] - a[0]).slice(0, 6);
-  greenCards[e.id + st] = { rich: rich.map(x => x[0]), more: all.filter((c, k) => all.indexOf(c) == k), own };
+  greenCards[e.id + st] = { more: all.filter((c, k) => all.indexOf(c) == k), own };
   decks[e.id + st] = {
     green: { cards: Object.fromEntries(all.map(c => [c, show([c])])) },
     cards: Object.fromEntries(all.map(c => [c, [cards[c].name, TYPE[cards[c].type], cards[c].rare == 2 ? 'SR' : 'SSR', cards[c].date, cards[c].v, cards[c].est ?? 0]])), choose: choose(q.stud ?? [], studOf, i => aim.some(g => g.slice(0, 5) == i.slice(0, 5))),
@@ -102,15 +101,13 @@ if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.pa
   const ser = i => String(i).slice(0, 5), known = new Set(j.list.map(w => ser(w.t[0].id))), plain = kit.own.filter(i => !known.has(ser(i)) && !(skills[i].cat == 'white' && kit.own.some(y => y != i && ser(y) == ser(i) && skills[y].cat == 'gold'))).map(i => skills[i].name);
   const fast = x.take.filter(isFast), rest = x.take.filter(t => !isFast(t));
   // 卡片給的速度金技一定要列：PT 花完沒買到的照 CP 值插進速度技，超出的 PT 一樣從最後面扣；疊上去不會變快的不列
-  // 戰馬卡給的速度金技（和自帶重複的也算）：疊上去只要大於 0，就照 CP 值插進速度技
-  const cardGold = new Set(x.deck.flatMap(c => [...fitL.mine[c].event, ...fitL.mine[c].hint]).map(String).filter(i => skills[i]?.cat == 'gold'));
-  const goldUp = x.drop.filter(([i,,, up]) => cardGold.has(i) && !isAcc(i) && up > 0).map(([i,, k, up, cost]) => [i, cost, up, k]).sort((a, b) => b[2] / b[1] - a[2] / a[1]);
-  for (const t of goldUp) { const at = rest.findLastIndex(y => y[2] / y[1] >= t[2] / t[1]); rest.splice(at + 1, 0, t); }
-  // PT 花完後沒買到、但疊上去還能多 0.2 身以上的加速技也列進「先點加速」，排在後面；讓出來的 PT 從速度技最後面扣
-  const add = x.drop.flatMap(([i,, k]) => { const w = x.weak.find(y => y[0] == i), c = x.cp?.find(y => y[0] == i); return !isAcc(i) ? [] : w ? [[i, w[3], w[2], k]] : c ? [[i, Math.round(skills[i].sp * PLAN.factor), c[1], k]] : []; }).filter(t => t[2] >= 0.2).sort((a, b) => b[2] / b[1] - a[2] / a[1]), added = new Set([...add, ...goldUp].map(t => t[0]));
-  // 「不用點」只放疊上去收益是 0 的；其他沒買到的（繼承固有不列）放到「PT 不夠先放掉」最前面
+  // 卡片和自帶的速度技全部都列：PT 花完沒買到的，疊上去只要大於 0，就照 CP 值插進去（因子不插）
+  const more = x.drop.filter(([i,, k, up]) => ['', '自帶'].includes(k) && !isAcc(i) && up > 0).map(([i,, k, up, cost]) => [i, cost, up, k]).sort((a, b) => b[2] / b[1] - a[2] / a[1]);
+  for (const t of more) { const at = rest.findLastIndex(y => y[2] / y[1] >= t[2] / t[1]); rest.splice(at + 1, 0, t); }
+  // PT 花完後沒買到、但疊上去還能多 0.2 身以上的加速技也列進「加速度技能」
+  const add = x.drop.flatMap(([i,, k]) => { const w = x.weak.find(y => y[0] == i), c = x.cp?.find(y => y[0] == i); return !isAcc(i) ? [] : w ? [[i, w[3], w[2], k]] : c ? [[i, Math.round(skills[i].sp * PLAN.factor), c[1], k]] : []; }).filter(t => t[2] >= 0.2).sort((a, b) => b[2] / b[1] - a[2] / a[1]), added = new Set([...add, ...more].map(t => t[0]));
+  // 「不用點」只放疊上去收益是 0 的；剩下沒買到的（因子、多不到 0.2 身的加速；繼承固有不列）放「PT 不夠先放掉」
   const spare = x.drop.filter(([i,, k, up]) => !added.has(i) && k != '繼承' && up > 0).map(([i,, k, up, cost]) => [i, cost, up, k]).sort((a, b) => b[2] / b[1] - a[2] / a[1]);
-  let cut = Math.max(10, rest.length - 6); const more = [...add, ...goldUp].reduce((v, t) => v + t[1], 0); while (cut > 10 && rest.slice(cut).reduce((v, t) => v + t[1], 0) < more) cut--;
   const tag = (i, k) => { const p = turned[i] && turned[i] != i ? turned[i] : pink[i]; return k == '繼承' ? titleOf({ name: n(i), who: owners[i] }, k) : (p ? `${skills[p].name}（${n(i)}進化）` : n(i)) + (k ? `（${k}）` : ''); }, show = ([i,,, k]) => tag(i, k);
   // 速度技寫進化前的名稱，玩家在卡片上看到的就是這個
   const plainTag = (i, k) => k == '繼承' ? tag(i, k) : n(i) + (k ? `（${k}）` : ''), slow = t => [plainTag(t[0], t[3]), (ours[t[0]]?.[0] || solo(t))];
@@ -119,18 +116,19 @@ if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.pa
   const split = l => l.flatMap(t => { const w = skills[t[0]].cat == 'gold' ? info.base(t[0], table) : t[0]; return w == t[0] || x.take.some(y => y[0] == w) ? [t] : [[w, 0, 0, t[3]], t]; });
   // 單獨帶這招平均快幾身，和身距表同一個數字；進化的用粉技
   const ours = JSON.parse(results[j.course])[j.st], solo = t => ours[now(t[0])]?.[0] ?? 0;
-  // 先點加速：「推薦加速」選中的照那行的順序（自帶先）放最前面，其餘照單獨快幾身由大到小排；同系列的白技要先點才有金技，跟著金技放、排在它前面
-  const serOf = t => skills[t[0]].cat == 'inherit' ? t[0] : ser(t[0]), fastList = split([...fast, ...add]).filter(t => accel(now(t[0]))), top = t => Math.max(...fastList.filter(y => serOf(y) == serOf(t)).map(solo));
-  const order1 = t => { const k = picked.indexOf(serOf(t)); return k < 0 ? picked.length : k; };
-  const sortFast = () => fastList.sort((a, b) => order1(a) - order1(b) || top(b) - top(a) || (serOf(a) == serOf(b) ? solo(a) - solo(b) : 0));
+  // 加速度技能：自帶 → 推薦加速選中的 → 金技 → 白技（含繼承固有）；同一組裡照加速度由大到小，一樣大的照單獨快幾身
+  const serOf = t => skills[t[0]].cat == 'inherit' ? t[0] : ser(t[0]), fastList = split([...fast, ...add]).filter(t => accel(now(t[0])));
+  const part = t => t[3] == '自帶' ? 0 : picked.includes(serOf(t)) ? 1 : skills[t[0]].cat == 'gold' ? 2 : 3;
+  const sortFast = () => fastList.sort((a, b) => part(a) - part(b) || accel(now(b[0])) - accel(now(a[0])) || solo(b) - solo(a));
+  // 速度技能：金技在前、白技（含繼承固有）在後，各自照 CP 值（疊上去多幾身 ÷ PT）由高到低；一步點到金技的，白技沿用同一個 CP 值
+  const isG = t => skills[t[0]].cat == 'gold', speed = rest.flatMap(t => split([t]).map(y => [y[0], y[1], y[2], y[3], t[2] / t[1]])).sort((a, b) => b[4] - a[4]);
   // 推薦加速：固有 > 自帶 > CP 值高的，湊到攻略的建議量（accel）。同系列只算最高階；起跑、中盤前段的加速幫不到終盤，不算
   const late = i => skills[i].alternatives.some(a => a.effects.some(y => y.type == 31 && y.target == 1) && /phase|corner|straight|slope|lastspurt|remain_distance|distance_rate>|change_order/.test(a.condition) && !/phase==0|^always==1$|phase(_laterhalf)?_random==1/.test(a.condition));
   const picked = [], groups = {}; for (const t of [...fast, ...add]) { const g = groups[serOf(t)] ??= { key: serOf(t), cost: 0, up: 0, v: 0 }; g.cost += t[1]; g.up += t[2]; g.own ||= t[3] == '自帶'; if (late(now(t[0])) && accel(now(t[0])) > g.v) { g.v = accel(now(t[0])); g.name = skills[now(t[0])].name; } }
-  // 開跑搶位：這隻馬換完卡的六張加自帶技能，綠技湊 3 個還差幾個（看運氣的不算）；補綠技的卡只列還沒有的綠技，不列她本人和已經帶的卡
+  // 開跑搶位：這隻馬換完卡的六張加自帶技能，綠技湊 3 個還差幾個（看運氣的不算）
   const ev = EVENTS.find(e => j.key.startsWith(e.id)), C = courses[j.course], P = greenCards[j.key], six = j.fit(x.deck).l.mine, greenOf = (list, from) => greens(list, from, skills, ev, j.st, C), mineG = greenOf(['me'], { me: { event: kit.own, hint: [] } }), lack = (l, has) => l.filter(y => !has.some(z => ser(z.id) == ser(y.id))), deckG = lack(greenOf(x.deck, six), mineG.filter(y => !y.luck)), ownG = lack(mineG, deckG), haveG = [...ownG, ...deckG], need = Math.max(0, 3 - haveG.filter(y => !y.luck).length);
   const pair = l => l.map(y => [y.name, y.luck]), who = c => `${cards[c].name}（${TYPE[cards[c].type]}）`, want = startIds(j.st, C.distance), hasOwn = i => kit.own.some(y => ser(y) == ser(i));
-  const start = { own: pair(ownG), deck: pair(deckG), need, get: want.map(i => [skills[i].name.replace(/[○◎]$/, ''), hasOwn(i), x.deck.filter(c => gives(six[c], i)).map(who), P.more.filter(c => !x.deck.includes(c) && cards[c].name != j.name && gives(P.own(c), i)).map(who)]),
-    rich: !need ? [] : P.rich.filter(c => !x.deck.includes(c) && cards[c].name != j.name).map(c => [c, lack(greenOf([c], { [c]: P.own(c) }), haveG)]).filter(y => y[1].some(z => !z.luck)).sort((a, b) => b[1].filter(z => !z.luck).length - a[1].filter(z => !z.luck).length).slice(0, 3).map(([c, g]) => [c, cards[c].name, TYPE[cards[c].type], cards[c].rare == 2 ? 'SR' : 'SSR', pair(g), want.filter(i => gives(P.own(c), i)).map(i => skills[i].name)]) };
+  const start = { own: pair(ownG), deck: pair(deckG), need, get: want.map(i => [skills[i].name.replace(/[○◎]$/, ''), hasOwn(i), x.deck.filter(c => gives(six[c], i)).map(who), P.more.filter(c => !x.deck.includes(c) && cards[c].name != j.name && gives(P.own(c), i)).map(who)]) };
   const goal = ev.plan.accel, nums = goal.match(/[\d.]+/g).map(Number), lo = Math.min(...nums), hi = nums.length > 1 ? Math.max(...nums) : Infinity, mine = r3(j.own.reduce((v, i) => v + accel(i), 0));
   const line = Object.values(groups).filter(g => g.v).sort((a, b) => !!b.own - !!a.own || b.up / b.cost - a.up / a.cost), best = []; let got = mine;
   const take = g => { picked.push(g.key); best.push(`${g.name.replace(/（.*）/, '')}${g.own ? '（自帶）' : ''} ${g.v}`); got = r3(got + g.v); };
@@ -138,7 +136,7 @@ if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.pa
   if (got < lo) { const g = line.find(g => g.skip); if (g) take(g); }
   sortFast();
   (order[j.key] ??= []).push({ pt, cards: cardsOf(x, ev, j.st, j.fit(x.deck).l), start, best: [got, mine ? [`固有 ${mine}`, ...best] : best], accel: mine, name: x.name, look: x.look, grow: kit.grow?.[0] ?? 0, evo: x.evo.map(([i, o, up, s, rest]) => [skills[i].name, skills[o].name, up, s, rest.map(y => skills[y].name), (s ? scen.evo.find(y => y[0] == i)[2] : evo[i]) ?? '']),
-    other: [...new Set(Object.values(kit.evo))].filter(o => !turned[o]).map(o => [skills[o].name, none(o)]), scen: scen ? [scen.name, scen.max, scen.limit] : null, plain, fast: fastList.map(t => [show(t), accel(now(t[0]))]), first: split(rest.slice(0, 10)).map(slow), next: split(rest.slice(10, cut)).map(slow), last: split([...rest.slice(cut), ...spare]).reverse().map(slow), skip: x.drop.filter(y => !added.has(y[0]) && y[2] != '繼承' && !(y[3] > 0)).map(([i, w, k]) => (isAcc(i) ? tag : plainTag)(i, k) + (w ? '（點到前一階就好）' : '')), deck: x.deck.map(c => [c, cards[c].name, TYPE[cards[c].type], x.swap.some(w => w.in == c)]), swap: x.swap.map(w => ({ out: cards[w.out].name, in: cards[w.in].name, day: cards[w.in].date, est: cards[w.in].est ?? 0, up: w.up, own: w.own, more: w.more.map(n), less: w.less.map(n) })) });
+    other: [...new Set(Object.values(kit.evo))].filter(o => !turned[o]).map(o => [skills[o].name, none(o)]), scen: scen ? [scen.name, scen.max, scen.limit] : null, plain, fast: fastList.map(t => [show(t), accel(now(t[0]))]), speed: [speed.filter(isG), speed.filter(t => !isG(t))].map(l => l.map(slow)), last: split(spare).reverse().map(slow), skip: x.drop.filter(y => !added.has(y[0]) && y[2] != '繼承' && !(y[3] > 0)).map(([i, w, k]) => (isAcc(i) ? tag : plainTag)(i, k) + (w ? '（點到前一階就好）' : '')), deck: x.deck.map(c => [c, cards[c].name, TYPE[cards[c].type], x.swap.some(w => w.in == c)]), swap: x.swap.map(w => ({ out: cards[w.out].name, in: cards[w.in].name, day: cards[w.in].date, est: cards[w.in].est ?? 0, up: w.up, own: w.own, more: w.more.map(n), less: w.less.map(n) })) });
 }
 // 好用的技能＝三個來源的總和：每隻推薦角色實際用的六張（換過卡的照換完的）、種馬卡、攻略點名的（good，must 由頁面排最前面）。替換卡不算。○和◎都列
 for (const [key, l] of Object.entries(lists)) {
@@ -157,7 +155,7 @@ for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {
 // 推薦角色的頭像：網站版分開放，單檔版直接塞進去
 const icons = JSON.parse(read('data/icons.json'));
 for (const e of EVENTS) for (const c of e.plan?.chars ?? []) if (!icons[`${c.name}|${c.look}`]) console.warn('沒有頭像，請跑 tools/icons.py', e.id, c.name, c.look);
-const used = [...new Set([...Object.values(decks).flatMap(d => Object.keys(d.cards).map(Number)), ...Object.values(order).flat().flatMap(x => [...x.deck, ...x.start.rich].map(y => y[0]))])].sort(), blank = used.filter(c => !icons[c]);
+const used = [...new Set([...Object.values(decks).flatMap(d => Object.keys(d.cards).map(Number)), ...Object.values(order).flat().flatMap(x => x.deck.map(y => y[0]))])].sort(), blank = used.filter(c => !icons[c]);
 write('node_modules/.cache/cards-used.json', JSON.stringify(used));
 if (blank.length) console.warn('沒有卡圖，請跑 tools/icons.py 再打包', blank.join(' '));
 if (old.size) console.warn('技能順序過期，請跑 node tools/order.mjs', [...old].join(' '));

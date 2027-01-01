@@ -131,10 +131,10 @@ export function guideView(root: HTMLElement) {
 	const greenText = (g: [string, string][]) => g.map(([n, luck]) => n + (luck ? `（${luck}）` : '')).join('、');
 	/** 開跑搶位：這隻馬的綠技扣掉自帶還差幾個、要拿的技能從哪裡來。只寫要做什麼，不介紹原理 */
 	function startHtml(x: (typeof order)[string][number]) {
-		const { own, deck, need, get, rich } = x.start, c = courses[ev().course], nige = S.style == 'nige', row = (t: string, v: string) => `<tr><th scope="row" style="width:38%">${t}</th><td>${v}</td></tr>`;
+		const { own, deck, need, get } = x.start, c = courses[ev().course], nige = S.style == 'nige', row = (t: string, v: string) => `<tr><th scope="row" style="width:38%">${t}</th><td>${v}</td></tr>`;
 		const from = ([n, mine, now, more]: (typeof get)[number]) => row(n, mine ? '自帶' : now.length ? now.join('、') : more.length ? `這副卡沒有，從因子或${more.join('、')}補` : '靠因子');
 		const risky = nige && get.some(y => y[0] == '迴避危險' && (y[1] || y[2].length)) && !get.some(y => y[0] == '取位天賦' && (y[1] || y[2].length));
-		return `<h4>開跑搶位${nige || S.style == 'senkou' ? '' : '（有餘力再湊）'}</h4><table class="info"><tbody>${own.length ? row('自帶綠技', greenText(own)) : ''}${row('支援卡綠技', greenText(deck) || '沒有')}${row('還要補的綠技', need ? `<b>${need} 個</b>，用因子${rich.length ? '或下面的卡' : ''}` : '不用補')}${get.map(from).join('')}${nige ? row('青春點火．智慧', '靠因子，拿白技就好') : ''}</tbody></table>${risky ? '<p class="sub">「取位天賦」「青春點火．智慧」都沒補到時，不要帶「迴避危險」。</p>' : ''}${nige && c.corners.length && c.corners[0].start <= c.distance / 6 ? '<p class="sub">這場很早就進彎道，「迴避危險」要小心用。</p>' : ''}${rich.length ? `<p>補綠技的卡（SR 只給種馬用）：</p><ul class="chars">${rich.map(([c, n, t, r, g, has]) => `<li class="pic">${cardImg(c)}<div><b>${n}</b>（${t}・${r}）：${greenText(g)}${has.length ? `；也給「${has.join('」「')}」` : ''}</div></li>`).join('')}</ul>` : ''}`;
+		return `<h4>開跑搶位${nige || S.style == 'senkou' ? '' : '（有餘力再湊）'}</h4><table class="info"><tbody>${own.length ? row('自帶綠技', greenText(own)) : ''}${row('支援卡綠技', greenText(deck) || '沒有')}${row('還要補的綠技', need ? `<b>${need} 個</b>，用因子` : '不用補')}${get.map(from).join('')}${nige ? row('青春點火．智慧', '靠因子，拿白技就好') : ''}</tbody></table>${risky ? '<p class="sub">「取位天賦」「青春點火．智慧」都沒補到時，不要帶「迴避危險」。</p>' : ''}${nige && c.corners.length && c.corners[0].start <= c.distance / 6 ? '<p class="sub">這場很早就進彎道，「迴避危險」要小心用。</p>' : ''}`;
 	}
 
 	/** 主推的六張（不含替換） */
@@ -160,9 +160,9 @@ export function guideView(root: HTMLElement) {
 	function ptHtml(x: (typeof order)[string][number]) {
 		const near = (v: number) => Math.round(v / 50) * 50, scen = SCENARIO.find(s => s.name == x.scen?.[0]), have = scen?.have ?? PLAN.have, [n, cards, m, own, raw, low] = x.pt, all = cards + own + PLAN.fixed, row = (t: string, v: number) => `<tr><th scope="row">${t}</th><td>${near(v)}</td><td>${near(v * PLAN.sharp)}</td></tr>`;
 		const left = [1, PLAN.sharp].map(k => have - all * k).map(v => `<td>${v >= 110 ? `剩 ${near(v)}，約再點 ${Math.floor(v / 110)} 招因子` : v > -100 ? '剛好用完' : `<b>少 ${near(-v)}</b>`}</td>`).join('');
-		return `<h4>技能全點完要多少 PT</h4><table class="info"><thead><tr><th scope="col">花在哪</th><th scope="col">沒有切者</th><th scope="col">有切者</th></tr></thead><tbody>${row(`卡片的 ${n} 個有用技能`, cards)}${m ? row(`自帶的 ${m} 個有用技能`, own) : ''}${row(`精髓＋${PLAN.uniq} 個繼承固有`, PLAN.fixed)}<tr><th scope="row"><b>合計</b></th><td><b>${near(all)}</b></td><td><b>${near(all * PLAN.sharp)}</b></td></tr><tr><th scope="row">以練到 ${have} PT 來算</th>${left}</tr></tbody></table><p class="sub">卡片技能以原價 ${raw} PT 的 75% 估（提示平均約 Lv3），切者以九折估；手上都是滿凸卡、每招都拿到提示時，卡片技能最低約 ${near(low)} PT。練得到多少 PT 因人而異，日服玩家回報約 ${scen?.pt ?? '6000～6500'}，不夠就從「PT 不夠先放掉」開始少點。</p>`;
+		return `<h4>技能全點完要多少 PT</h4><table class="info"><thead><tr><th scope="col">花在哪</th><th scope="col">沒有切者</th><th scope="col">有切者</th></tr></thead><tbody>${row(`卡片的 ${n} 個有用技能`, cards)}${m ? row(`自帶的 ${m} 個有用技能`, own) : ''}${row(`精髓＋${PLAN.uniq} 個繼承固有`, PLAN.fixed)}<tr><th scope="row"><b>合計</b></th><td><b>${near(all)}</b></td><td><b>${near(all * PLAN.sharp)}</b></td></tr><tr><th scope="row">以練到 ${have} PT 來算</th>${left}</tr></tbody></table><p class="sub">卡片技能以原價 ${raw} PT 的 75% 估（提示平均約 Lv3），切者以九折估；手上都是滿凸卡、每招都拿到提示時，卡片技能最低約 ${near(low)} PT。練得到多少 PT 因人而異，日服玩家回報約 ${scen?.pt ?? '6000～6500'}，不夠就從「速度技能」金技、白技各自的最後面開始少點。</p>`;
 	}
-	// 技能順序：先點、接著點、PT 不夠先放掉、不用點
+	// 技能順序：加速度技能、速度技能、PT 不夠先放掉、不用點
 	/** 無人島五次建設：照這隻馬的六張卡排 */
 	function islandHtml(x: (typeof order)[string][number]) {
 		if (!x.deck.some(c => c[1] == '塔可拜茵')) return '';
@@ -183,7 +183,6 @@ export function guideView(root: HTMLElement) {
 	}
 
 	const skillOrder = (x?: (typeof order)[string][number]) => {
-		let at = 0;
 		const goal = ev().plan!.accel, own = x?.accel ?? 0;
 		// 固有本身有加速度時，建議量扣掉固有，寫還要補多少
 		const need = goal.replace(/[\d.]+/g, v => String(Math.max(0, +(+v - own).toFixed(3)))), enough = Math.max(...goal.match(/[\d.]+/g)!.map(Number)) <= own;
@@ -192,10 +191,10 @@ export function guideView(root: HTMLElement) {
 		const small = (n: string) => n.replace(/（.*）/, m => `<small>${m.replaceAll('）（', '・')}</small>`);
 		const fastBy = ev().plan!.accels[S.style], row = (t: string, a: string[]) => `<tr><th scope="row">${t}</th>${a.map(v => `<td>${v}</td>`).join('')}</tr>`, r1 = (v: number) => Math.round(v * 10) / 10;
 		const accelTable = `<table class="info acs"><thead><tr><th scope="col">加速合計</th>${fastBy.map((_, i) => `<th scope="col">${((i + 1) * .2).toFixed(1)}</th>`).join('')}</tr></thead><tbody>${row('快幾馬身', fastBy.map(v => r1(v).toFixed(1)))}${row('比前一格多', fastBy.map((v, i) => i ? `+${(r1(v) - r1(fastBy[i - 1])).toFixed(1)}` : ''))}</tbody></table>${x?.best[1].length ? `<p>推薦加速 ${x.best[0]}：${x.best[1].join('＋')}</p>` : ''}`;
-		const chips = (a: string[]) => `<ol class="sk" style="counter-reset:n ${(at += a.length) - a.length}">${a.map(n => `<li>${small(n)}</li>`).join('')}</ol>`;
+		const chips = (a: string[]) => a.length ? `<ul class="sk">${a.map(n => `<li>${small(n)}</li>`).join('')}</ul>` : '';
 		const gains = ([n, v]: [string, number]) => `${n}${v ? `<b class="ac">${v.toFixed(2)} 身</b>` : ''}`;
 		const plainList = (t: string, a: string[]) => a.length ? `<h4>${t}</h4><ul class="sk">${a.map(n => `<li>${small(n)}</li>`).join('')}</ul>` : '';
-		return !x ? '' : `${deckOf(x)}${cardList(ev(), x.cards)}${goalHtml(x)}${ptHtml(x)}${startHtml(x)}${islandHtml(x)}${onsenHtml(x)}${evoHtml(x)}${x.fast.length ? `<h4>先點加速（${advice}）</h4>${chips(x.fast.map(([n, v]) => `${n}<b class="ac">+${v}</b>`))}${accelTable}` : ''}<h4>再點速度（CP 值高到低）</h4>${chips(x.first.map(gains))}${x.next.length ? `<h4>接著點</h4>${chips(x.next.map(gains))}` : ''}${plainList('PT 不夠先放掉', x.last.map(gains))}${plainList('不用點', x.skip)}${plainList('自帶但算不出身距（回復等，看耐力需要再點）', x.plain)}`;
+		return !x ? '' : `${deckOf(x)}${cardList(ev(), x.cards)}${goalHtml(x)}${ptHtml(x)}${startHtml(x)}${islandHtml(x)}${onsenHtml(x)}${evoHtml(x)}${x.fast.length ? `<h4>加速度技能（${advice}）</h4>${chips(x.fast.map(([n, v]) => `${n}<b class="ac">+${v}</b>`))}${accelTable}` : ''}<h4>速度技能</h4>${chips(x.speed.flat().map(gains))}${plainList('PT 不夠先放掉', x.last.map(gains))}${plainList('不用點', x.skip)}${plainList('自帶但算不出身距（回復等，看耐力需要再點）', x.plain)}`;
 	};
 	const useful = '<h3>好用的技能</h3>';
 	/** 一般技能：攻略點名的排前面，再接推薦的卡給得到的全部有效技能 */
