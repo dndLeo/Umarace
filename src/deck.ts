@@ -126,7 +126,7 @@ export type Order = { name: string, look: string, evo: [string, string, number |
 
 /** 劇本進化：有選中的金技、達成條件，育成完可以挑 max 個進化成粉技，和角色自己的進化分開算。用卡組裡的友人卡判斷是哪個劇本 */
 const island = '最終評價會拿到「大好評」', all = '每次無人島評價會都拿到「大好評」', bath = '第 3 次湯浴會拿到「好湯」以上', baths = '每次湯浴會都拿到「好湯」以上';
-export const SCENARIO: { name: string, friend: string, card?: number, max: number, limit: string, have?: number, pt?: string, evo: [string, string, string][] }[] = [{
+export const SCENARIO: { name: string, friend: string, max: number, limit: string, have?: number, pt?: string, evo: [string, string, string][] }[] = [{
 	name: '無人島', friend: '塔可拜茵', max: 2, limit: '中、長距離',
 	evo: [['411011', '203651', `學 2 個中距離或長距離技能；${island}`], ['411021', '203661', `學 2 個中距離或長距離技能；${island}`], ['411031', '202721', all], ['411041', '200511', all], ['411051', '202101', `學 2 個中距離技能；${island}`], ['411061', '200721', `學 2 個中距離技能；${island}`]]
 }, {
@@ -134,18 +134,8 @@ export const SCENARIO: { name: string, friend: string, card?: number, max: numbe
 	// PT：推薦卡組都是滿凸強卡，用日服強卡的實績 8000（一般卡約 7000）
 	name: '溫泉鄉', friend: '保科健子', max: 2, limit: '', have: 8000, pt: '7000～8300',
 	evo: [['412011', '201662', baths], ['412021', '200531', `學 2 個逃馬技能；${bath}`], ['412031', '204001', `學 2 個先行技能；${bath}`], ['412041', '202791', baths], ['412051', '203361', `學 2 個差馬或追馬技能；${bath}`]]
-}, {
-	// 以下三個劇本台服還沒有，能力上限和 PT 看 kamigame 各劇本頁的育成實例；進化條件沒有台服譯文，留空
-	name: 'Dreams', friend: 'カジノドライヴ', max: 2, limit: '', have: 8000, pt: '8200～8400',
-	evo: [['413011', '201652', ''], ['413021', '204181', ''], ['413031', '204191', ''], ['413041', '200511', ''], ['413051', '203651', '']]
-}, {
-	name: '特雷森軒', friend: '駿川手綱', card: 30305, max: 2, limit: '', have: 9000, pt: '8800～9400',
-	evo: [['414011', '201662', ''], ['414021', '204391', ''], ['414031', '203651', ''], ['414041', '202791', ''], ['414051', '201051', ''], ['414061', '204171', '']]
-}, {
-	name: '駿大祭', friend: '吾妻', max: 2, limit: '', have: 10000, pt: '9000～10000 以上',
-	evo: [['415011', '202551', ''], ['415021', '203501', ''], ['415031', '202721', ''], ['415041', '200511', ''], ['415051', '204051', ''], ['415061', '202751', '']]
 }];
-export const scenarioOf = (war: number[], cards: { [id: string]: Card }) => SCENARIO.find(s => war.some(c => s.card ? c == s.card : cards[c].name == s.friend));
+export const scenarioOf = (war: number[], cards: { [id: string]: Card }) => SCENARIO.find(s => war.some(c => cards[c].name == s.friend));
 
 /** 綠技：開跑就發動的能力值技能（圖示 10xxx）。發動得了才算，luck＝要看閘位、人氣或對手的 */
 export type Green = { id: string, name: string, luck: string };
