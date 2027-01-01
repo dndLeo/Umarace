@@ -129,8 +129,8 @@ export const plan: Plan = {
 		{ name: '時代創世', look: '璀璨的編篡者', style: 'senkou', tier: 'S', date: '2026-10-15', own: 'Weaving History', evo: ['創世的一頁'], why: '加速條件寬鬆，又自帶「跨越憧憬」，先行首選。固有會讓之後發動的進化技能持續時間加倍，劇本的粉技一定要進化。' },
 		{ name: '貴婦人', look: 'Regina dei fiori', style: 'senkou', tier: 'S', date: '2025-12-27', own: '烈華的洗禮', evo: ['──請讓開', 'Power Am I'], why: '中盤、終盤都強，加速有保底。' },
 		{ name: '萊茵實力', look: 'Eternal Fairytale', style: 'senkou', tier: 'A', date: '2026-11-23', own: '永無止境地閃耀光輝', evo: ['后冠飛撲！'], why: '自己跑也強，更重要的是拿來當繼承父母。' },
-		{ name: '黃金巨匠', look: '總攬', style: 'oikomi', tier: 'S', need: [1040, 1115, 55, 190], date: '2026-06-27', own: '吾之霸道，無人能阻', evo: ['吾意即為天理', '王威絢爛'], why: '追馬首選，加速不看名次。' },
-		{ name: '菱亞馬遜', look: 'Hungry Veil', style: 'oikomi', tier: 'A', need: [1040, 1115, 55, 190], date: '2024-09-29', own: '超大份量！一口定情！', evo: ['鬥魂入刀！', '誓約的一擊'], why: '沒有黃金巨匠時的追馬選擇。' },
+		{ name: '黃金巨匠', look: '總攬', style: 'oikomi', tier: 'S', date: '2026-06-27', own: '吾之霸道，無人能阻', evo: ['吾意即為天理', '王威絢爛'], why: '追馬首選，加速不看名次。' },
+		{ name: '菱亞馬遜', look: 'Hungry Veil', style: 'oikomi', tier: 'A', date: '2024-09-29', own: '超大份量！一口定情！', evo: ['鬥魂入刀！', '誓約的一擊'], why: '沒有黃金巨匠時的追馬選擇。' },
 		{ name: '無聲鈴鹿', look: '波浪間的綠寶石', style: 'nige', tier: 'B', date: '2024-12-02', own: '邁向水平線的彼端', evo: ['琉璃色的逃脫', '奔馳於蒼天的陣風'], why: '真的要用逃馬時的首選，起跑搶領頭強。' },
 		{ name: '北部玄駒', look: '壓軸好戲・慶鶴之志', style: 'nige', tier: 'B', need: [1100, 1155, 55, 195], date: '2024-05-02', own: '吉兆驚天大放送！', evo: ['一起飛向未來吧！', '必勝的開場白！'], why: '加速只要在第 1～3 名，比其他逃馬穩。' }
 	],

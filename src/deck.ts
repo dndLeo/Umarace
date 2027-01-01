@@ -122,7 +122,7 @@ export function wares(x: ReturnType<typeof lineup>, s: Skills) {
 	return [...x.got.map(g => ({ f: false, t: tiers(g, x.war, x.mine, s).map(y => ({ id: y.id, cost: Math.round(Math.min(y.cost * k, s[y.id].sp || 0)) })) })), ...x.factors.map(id => ({ f: true, t: [{ id, cost: Math.round((s[id].sp || 0) * PLAN.factor) }] }))];
 }
 /** data/order.json 一個角色的結果。evo：[進化技能, 原本的金技, 進化多幾身（null＝金技不值得點）, 是不是劇本的, 沒選的]；cp：每招白技疊在整套上多幾身（排因子用）；deck：這隻馬用的六張；swap：和共用卡組差在哪（own＝共用卡組有她本人所以一定要換，more／less＝多了、少了哪些技能）。take：照順序點的 [技能, 花費, 疊上去多幾身, 來源（自帶、繼承、因子，空白＝卡片）]；drop：PT 不夠先放掉的，越前面越不划算，true＝只點白技就好；weak：單看很高、疊上去縮水的 [技能, 單獨幾身, 疊上去幾身, 花費] */
-export type Order = { name: string, look: string, evo: [string, string, number | null, boolean, string[]][], total: number, take: [string, number, number, string][], drop: [string, boolean, string][], weak: [string, number, number, number][], cp: [string, number][], deck: number[], swap: { out: number, in: number, up: number, own: boolean, more: string[], less: string[] }[] };
+export type Order = { name: string, look: string, evo: [string, string, number | null, boolean, string[]][], total: number, take: [string, number, number, string][], drop: [string, boolean, string, number, number][], weak: [string, number, number, number][], cp: [string, number][], deck: number[], swap: { out: number, in: number, up: number, own: boolean, more: string[], less: string[] }[] };
 
 /** 劇本進化：有選中的金技、達成條件，育成完可以挑 max 個進化成粉技，和角色自己的進化分開算。用卡組裡的友人卡判斷是哪個劇本 */
 const island = '最終評價會拿到「大好評」', all = '每次無人島評價會都拿到「大好評」', bath = '第 3 次湯浴會拿到「好湯」以上', baths = '每次湯浴會都拿到「好湯」以上';

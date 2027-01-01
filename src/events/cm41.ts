@@ -124,11 +124,11 @@ export const plan: Plan = {
 		{ name: '喜嘉奇蹟', look: 'Prism', style: 'senkou', tier: 'A', date: '2025-01-23', own: '幸福的藍光', evo: ['生命的煙火'], why: '先行裡比較穩的選擇。' },
 		{ name: '櫻花驀進王', look: '赤熱☆隊長', style: 'senkou', tier: 'B', date: '2024-08-29', own: 'CHERRY☆亂擊', evo: ['橫衝直撞！驀進之路！', '驀進！爆進！驀進──！'], why: '固有在終盤一開始就加速，但中盤沒和人並排過就很弱。也能跑逃，更常拿來當繼承父母。' },
 		{ name: '真機伶', look: '朔月甜心', style: 'senkou', tier: 'A', need: [540, 600, 35, 125], date: '2023-10-01', own: 'One True Color', evo: ['#漂亮短途賽'], why: '固有在最終直線附近提速加加速，第 2～4 名都能發動。不能帶真機伶的卡，防出遅要另外想辦法。' },
-		{ name: '杜蘭達爾', look: 'Chevalier fidèle', style: 'oikomi', tier: 'A', need: [480, 525, 30, 110], date: '2026-01-23', own: 'Lame de vent', evo: ['吹響角笛的轟雷'], why: '追馬裡少數有贏過的，進化加速是全場最高。不能帶杜蘭達爾的支援卡。' },
-		{ name: '放聲歡呼', look: '微笑哩有我的路！', style: 'oikomi', tier: 'A', need: [500, 545, 35, 110], date: '2026-07-12', own: '¡Qué alegría!', evo: ['響徹萬哩的歡呼聲', '盡全力上哩！！'], why: '改跑追也強，還能帶杜蘭達爾的支援卡。' },
+		{ name: '杜蘭達爾', look: 'Chevalier fidèle', style: 'oikomi', tier: 'A', need: [460, 505, 30, 105], date: '2026-01-23', own: 'Lame de vent', evo: ['吹響角笛的轟雷'], why: '追馬裡少數有贏過的，進化加速是全場最高。不能帶杜蘭達爾的支援卡。' },
+		{ name: '放聲歡呼', look: '微笑哩有我的路！', style: 'oikomi', tier: 'A', date: '2026-07-12', own: '¡Qué alegría!', evo: ['響徹萬哩的歡呼聲', '盡全力上哩！！'], why: '改跑追也強，還能帶杜蘭達爾的支援卡。' },
 		{ name: '奧斯頓真弓', look: '不融的砂糖點心', style: 'nige', tier: 'A', date: '2026-06-03', own: '柔軟療癒時光', evo: ['還請一直記得我喔', '突襲入鏡的精湛技藝'], why: '逃馬裡少數有贏過的，終盤加速強；出遅就很傷。' },
 		{ name: '無聲鈴鹿', look: '無聲純真', style: 'nige', tier: 'B', date: '2022-06-27', evo: ['最大集中', '異次元逃亡者'], why: '自己就有防出遅和終盤加速，可以不帶真機伶的卡。' },
-		{ name: '浮岩光王', look: '一心求真', style: 'nige', tier: 'B', need: [520, 575, 30, 110], date: '2025-11-20', own: '無二無三的唯一道路', evo: ['閃光一馳！'], why: '中盤提速幅度大，適合搶位置。不能帶浮岩光王的支援卡。' }
+		{ name: '浮岩光王', look: '一心求真', style: 'nige', tier: 'B', need: [560, 605, 35, 115], date: '2025-11-20', own: '無二無三的唯一道路', evo: ['閃光一馳！'], why: '中盤提速幅度大，適合搶位置。不能帶浮岩光王的支援卡。' }
 	],
 	accel: '至少 0.8',
 	accels: {
