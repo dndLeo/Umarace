@@ -162,7 +162,7 @@ export function guideView(root: HTMLElement) {
 		const left = [1, PLAN.sharp].map(k => have - all * k).map(v => `<td>${v >= 110 ? `剩 ${near(v)}，約再點 ${Math.floor(v / 110)} 招因子` : v > -100 ? '剛好用完' : `<b>少 ${near(-v)}</b>`}</td>`).join('');
 		return `<h4>技能全點完要多少 PT</h4><table class="info"><thead><tr><th scope="col">花在哪</th><th scope="col">沒有切者</th><th scope="col">有切者</th></tr></thead><tbody>${row(`卡片的 ${n} 個有用技能`, cards)}${m ? row(`自帶的 ${m} 個有用技能`, own) : ''}${row(`精髓＋${PLAN.uniq} 個繼承固有`, PLAN.fixed)}<tr><th scope="row"><b>合計</b></th><td><b>${near(all)}</b></td><td><b>${near(all * PLAN.sharp)}</b></td></tr><tr><th scope="row">以練到 ${have} PT 來算</th>${left}</tr></tbody></table><p class="sub">卡片技能以原價 ${raw} PT 的 75% 估（提示平均約 Lv3），切者以九折估；手上都是滿凸卡、每招都拿到提示時，卡片技能最低約 ${near(low)} PT。練得到多少 PT 因人而異，日服玩家回報約 ${scen?.pt ?? '6000～6500'}，不夠就從「速度技能」金技、白技各自的最後面開始少點。</p>`;
 	}
-	// 技能順序：加速度技能、速度技能、PT 不夠先放掉、不用點
+	// 技能順序：加速度技能、速度技能、降速技、不用點
 	/** 無人島五次建設：照這隻馬的六張卡排 */
 	function islandHtml(x: (typeof order)[string][number]) {
 		if (!x.deck.some(c => c[1] == '塔可拜茵')) return '';
@@ -194,7 +194,7 @@ export function guideView(root: HTMLElement) {
 		const chips = (a: string[]) => a.length ? `<ul class="sk">${a.map(n => `<li>${small(n)}</li>`).join('')}</ul>` : '';
 		const gains = ([n, v]: [string, number]) => `${n}${v ? `<b class="ac">${v.toFixed(2)} 身</b>` : ''}`;
 		const plainList = (t: string, a: string[]) => a.length ? `<h4>${t}</h4><ul class="sk">${a.map(n => `<li>${small(n)}</li>`).join('')}</ul>` : '';
-		return !x ? '' : `${deckOf(x)}${cardList(ev(), x.cards)}${goalHtml(x)}${ptHtml(x)}${startHtml(x)}${islandHtml(x)}${onsenHtml(x)}${evoHtml(x)}${x.fast.length ? `<h4>加速度技能（${advice}）</h4>${chips(x.fast.map(([n, v]) => `${n}<b class="ac">+${v}</b>`))}${accelTable}` : ''}<h4>速度技能</h4>${chips(x.speed.flat().map(gains))}${plainList('PT 不夠先放掉', x.last.map(gains))}${plainList('不用點', x.skip)}${plainList('自帶但算不出身距（回復等，看耐力需要再點）', x.plain)}`;
+		return !x ? '' : `${deckOf(x)}${cardList(ev(), x.cards)}${goalHtml(x)}${ptHtml(x)}${startHtml(x)}${islandHtml(x)}${onsenHtml(x)}${evoHtml(x)}${x.fast.length ? `<h4>加速度技能（${advice}）</h4>${chips(x.fast.map(([n, v]) => `${n}<b class="ac">+${v}</b>`))}${accelTable}` : ''}<h4>速度技能</h4>${chips(x.speed.flat().map(gains))}${plainList('降速技（拖慢對手，算不出身距）', x.debuff)}${plainList('不用點', x.skip)}${plainList('自帶但算不出身距（回復等，看耐力需要再點）', x.plain)}`;
 	};
 	const useful = '<h3>好用的技能</h3>';
 	/** 一般技能：攻略點名的排前面，再接推薦的卡給得到的全部有效技能 */

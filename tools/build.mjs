@@ -101,23 +101,23 @@ if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.pa
   const ser = i => String(i).slice(0, 5), known = new Set(j.list.map(w => ser(w.t[0].id))), plain = kit.own.filter(i => !known.has(ser(i)) && !(skills[i].cat == 'white' && kit.own.some(y => y != i && ser(y) == ser(i) && skills[y].cat == 'gold'))).map(i => skills[i].name);
   const fast = x.take.filter(isFast), rest = x.take.filter(t => !isFast(t));
   // 卡片給的速度金技一定要列：PT 花完沒買到的照 CP 值插進速度技，超出的 PT 一樣從最後面扣；疊上去不會變快的不列
-  // 卡片和自帶的速度技全部都列：PT 花完沒買到的，疊上去只要大於 0，就照 CP 值插進去（因子不插）
-  const more = x.drop.filter(([i,, k, up]) => ['', '自帶'].includes(k) && !isAcc(i) && up > 0).map(([i,, k, up, cost]) => [i, cost, up, k]).sort((a, b) => b[2] / b[1] - a[2] / a[1]);
+  // 卡片、自帶、因子的速度技全部都列：PT 花完沒買到的，疊上去只要大於 0，就照 CP 值插進去（繼承固有不插）
+  const more = x.drop.filter(([i,, k, up]) => k != '繼承' && !isAcc(i) && up > 0).map(([i,, k, up, cost]) => [i, cost, up, k]).sort((a, b) => b[2] / b[1] - a[2] / a[1]);
   for (const t of more) { const at = rest.findLastIndex(y => y[2] / y[1] >= t[2] / t[1]); rest.splice(at + 1, 0, t); }
   // PT 花完後沒買到、但疊上去還能多 0.2 身以上的加速技也列進「加速度技能」
   const add = x.drop.flatMap(([i,, k]) => { const w = x.weak.find(y => y[0] == i), c = x.cp?.find(y => y[0] == i); return !isAcc(i) ? [] : w ? [[i, w[3], w[2], k]] : c ? [[i, Math.round(skills[i].sp * PLAN.factor), c[1], k]] : []; }).filter(t => t[2] >= 0.2).sort((a, b) => b[2] / b[1] - a[2] / a[1]), added = new Set([...add, ...more].map(t => t[0]));
-  // 「不用點」只放疊上去收益是 0 的；剩下沒買到的（因子、多不到 0.2 身的加速；繼承固有不列）放「PT 不夠先放掉」
-  const spare = x.drop.filter(([i,, k, up]) => !added.has(i) && k != '繼承' && up > 0).map(([i,, k, up, cost]) => [i, cost, up, k]).sort((a, b) => b[2] / b[1] - a[2] / a[1]);
+  // 「不用點」只放疊上去收益是 0 的；降速技拖慢的是對手、自己算出來一定是 0，另外列；繼承固有沒買到的不列
+  const spare = x.drop.filter(([i,, k, up]) => !added.has(i) && k != '繼承' && isAcc(i) && up > 0).map(([i,, k, up, cost]) => [i, cost, up, k]), none0 = x.drop.filter(([i,, k, up]) => !added.has(i) && k != '繼承' && !(up > 0)), slows = ([i]) => skills[i].alternatives.some(a => a.effects.some(y => y.target != 1 && y.modifier < 0));
   const tag = (i, k) => { const p = turned[i] && turned[i] != i ? turned[i] : pink[i]; return k == '繼承' ? titleOf({ name: n(i), who: owners[i] }, k) : (p ? `${skills[p].name}（${n(i)}進化）` : n(i)) + (k ? `（${k}）` : ''); }, show = ([i,,, k]) => tag(i, k);
   // 速度技寫進化前的名稱，玩家在卡片上看到的就是這個
-  const plainTag = (i, k) => k == '繼承' ? tag(i, k) : n(i) + (k ? `（${k}）` : ''), slow = t => [plainTag(t[0], t[3]), (ours[t[0]]?.[0] || solo(t))];
+  const plainTag = (i, k) => k == '繼承' ? tag(i, k) : n(i) + (k ? `（${k}）` : ''), slow = t => { const v = ours[t[0]]?.[0] || solo(t), one = /◎$/.test(n(t[0])) ? ours[info.base(t[0], table)]?.[0] ?? 0 : 0; return [plainTag(t[0], t[3]), Math.round((v - one) * 100) / 100]; }; // ◎ 只寫比○多的部分
   const now = i => turned[i] ?? pink[i] ?? i;
   // 白技、金技分開列：試算時一步點到金技的，前面補上要先點的白技（加速那組裡，白技沒有加速就不列，只寫進化後的粉技）
-  const split = l => l.flatMap(t => { const w = skills[t[0]].cat == 'gold' ? info.base(t[0], table) : t[0]; return w == t[0] || x.take.some(y => y[0] == w) ? [t] : [[w, 0, 0, t[3]], t]; });
+  const split = l => l.flatMap(t => { const w = skills[t[0]].cat == 'gold' || /◎$/.test(n(t[0])) ? info.base(t[0], table) : t[0]; return w == t[0] || x.take.some(y => y[0] == w) ? [t] : [[w, 0, 0, t[3]], t]; });
   // 單獨帶這招平均快幾身，和身距表同一個數字；進化的用粉技
   const ours = JSON.parse(results[j.course])[j.st], solo = t => ours[now(t[0])]?.[0] ?? 0;
   // 加速度技能：自帶 → 推薦加速選中的 → 金技 → 白技（含繼承固有）；同一組裡照加速度由大到小，一樣大的照單獨快幾身
-  const serOf = t => skills[t[0]].cat == 'inherit' ? t[0] : ser(t[0]), fastList = split([...fast, ...add]).filter(t => accel(now(t[0])));
+  const serOf = t => skills[t[0]].cat == 'inherit' ? t[0] : ser(t[0]), fastList = split([...fast, ...add, ...spare]).filter(t => accel(now(t[0])));
   const part = t => t[3] == '自帶' ? 0 : picked.includes(serOf(t)) ? 1 : skills[t[0]].cat == 'gold' ? 2 : 3;
   const sortFast = () => fastList.sort((a, b) => part(a) - part(b) || accel(now(b[0])) - accel(now(a[0])) || solo(b) - solo(a));
   // 速度技能：金技在前、白技（含繼承固有）在後，各自照 CP 值（疊上去多幾身 ÷ PT）由高到低；一步點到金技的，白技沿用同一個 CP 值
@@ -136,7 +136,7 @@ if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.pa
   if (got < lo) { const g = line.find(g => g.skip); if (g) take(g); }
   sortFast();
   (order[j.key] ??= []).push({ pt, cards: cardsOf(x, ev, j.st, j.fit(x.deck).l), start, best: [got, mine ? [`固有 ${mine}`, ...best] : best], accel: mine, name: x.name, look: x.look, grow: kit.grow?.[0] ?? 0, evo: x.evo.map(([i, o, up, s, rest]) => [skills[i].name, skills[o].name, up, s, rest.map(y => skills[y].name), (s ? scen.evo.find(y => y[0] == i)[2] : evo[i]) ?? '']),
-    other: [...new Set(Object.values(kit.evo))].filter(o => !turned[o]).map(o => [skills[o].name, none(o)]), scen: scen ? [scen.name, scen.max, scen.limit] : null, plain, fast: fastList.map(t => [show(t), accel(now(t[0]))]), speed: [speed.filter(isG), speed.filter(t => !isG(t))].map(l => l.map(slow)), last: split(spare).reverse().map(slow), skip: x.drop.filter(y => !added.has(y[0]) && y[2] != '繼承' && !(y[3] > 0)).map(([i, w, k]) => (isAcc(i) ? tag : plainTag)(i, k) + (w ? '（點到前一階就好）' : '')), deck: x.deck.map(c => [c, cards[c].name, TYPE[cards[c].type], x.swap.some(w => w.in == c)]), swap: x.swap.map(w => ({ out: cards[w.out].name, in: cards[w.in].name, day: cards[w.in].date, est: cards[w.in].est ?? 0, up: w.up, own: w.own, more: w.more.map(n), less: w.less.map(n) })) });
+    other: [...new Set(Object.values(kit.evo))].filter(o => !turned[o]).map(o => [skills[o].name, none(o)]), scen: scen ? [scen.name, scen.max, scen.limit] : null, plain, fast: fastList.map(t => [show(t), accel(now(t[0]))]), speed: [speed.filter(isG), speed.filter(t => !isG(t))].map(l => l.map(slow)), debuff: none0.filter(slows).map(([i,, k]) => plainTag(i, k)), skip: none0.filter(y => !slows(y)).map(([i, w, k]) => (isAcc(i) ? tag : plainTag)(i, k) + (w ? '（點到前一階就好）' : '')), deck: x.deck.map(c => [c, cards[c].name, TYPE[cards[c].type], x.swap.some(w => w.in == c)]), swap: x.swap.map(w => ({ out: cards[w.out].name, in: cards[w.in].name, day: cards[w.in].date, est: cards[w.in].est ?? 0, up: w.up, own: w.own, more: w.more.map(n), less: w.less.map(n) })) });
 }
 // 好用的技能＝三個來源的總和：每隻推薦角色實際用的六張（換過卡的照換完的）、種馬卡、攻略點名的（good，must 由頁面排最前面）。替換卡不算。○和◎都列
 for (const [key, l] of Object.entries(lists)) {
