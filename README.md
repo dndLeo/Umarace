@@ -1,0 +1,37 @@
+# 賽馬娘攻略網：身距查詢＋賽事攻略
+
+**賽道查詢**：選場地 → 再選一種跑法 → 列出每個技能值幾身（平均、最差、最好）。所有場地都預先算好，選到哪條才讀哪條。
+
+**賽事攻略**：冠軍聯賽（CM）第40屆起、LoH 第13屆起。選場次和腳質，看賽道關鍵、推薦技能、繼承。網址可直接開某一場（`#cm41`、`#loh13`）或某條賽道（`#10807-sasi`）。
+
+- `dist/`：網站版。整個資料夾一起上傳，或雙擊 `dist/index.html` 直接開。
+  - `data/skills.js` 技能清單、`data/details.js` 條件與效果（點開技能才讀）、`data/{賽道ID}.js` 該賽道五種跑法的身距（用 `src/pack.ts` 壓過，打包時會解開逐一比對）
+- `dist-single/賽馬娘攻略.html`：單檔版，一個檔案帶著走，138 條賽道的結果都壓在裡面，不用網路也不用計算。
+
+## 怎麼算
+1. 同一匹馬不帶技能跑一趟，再只帶一個技能跑一趟（`src/core.ts`）。
+2. 身距 ＝ 省下的秒數 × 該賽道終盤衝刺速度 ÷ 2.5。
+3. 發動位置隨機的技能取 20 個等機率位置平均。
+
+固定前提：速1800／耐1300／力1300／意1200／智1200（改 `src/core.ts` 的 `STATS`）、資質全 A、絕好調、良場地、耐力無限、隨機值固定在中位數。非逃馬前方有一匹同五圍的領跑馬（位置保持）。
+`*`＝需對手或名次條件、`†`＝需季節／閘位／機率等前提，都假設成立。
+
+沒算：回復技、耐力技能、腳程十足、耐力勝負、先頭爭奪、技能疊加、發動率、依數量變動的效果值。
+
+## 指令
+- `npm install` 後 `npm run build`：重新打包（只改畫面時用這個就好）
+- `npm run precompute`：重算全部賽道，存到 `data/results/`。改了技能資料、五圍或引擎後要先跑這個再打包。只重算部分：`ONLY=10807,10606`（賽道）或 `CAT=inherit`（類別）
+- `node tools/check.mjs <賽道ID> [參考值.json]`：列出各跑法結果，可與參考站數字比對
+- `node tools/sweep.mjs <第幾份> <共幾份>`：全 138 條賽道健檢（開 6 份平行跑約 1.5 分鐘）
+- `python tools/build-data.py <uma-skill-tools> <uma-tools> <GameTora skills.json> <GameTora 台服版 racetracks.json>`：遊戲更新後重產 `data/`。繼承固有取自 GameTora 技能的 `gene_version`；賽道以台服版（`history/pre_santa_anita`）為準，台服沒有的標 `jpOnly`
+
+## 來源與授權
+- `engine/` 修改自 [alpha123/uma-skill-tools](https://github.com/alpha123/uma-skill-tools)（版本見 `engine/UPSTREAM_COMMIT`），修改處標 `[攻略網]`。**GPL-3.0**：公開上線時整個工具的原始碼也要以 GPL-3.0 提供。
+- 繁中名稱、台服實裝狀態與台服差異數值取自 [GameTora](https://gametora.com/zh-tw/umamusume/skills)。遊戲內容版權屬 Cygames。
+- 沒有使用 dobometools 的程式或資料，只拿它的數字做驗證。
+- 賽事攻略的環境、角色、能力值、支援卡整理自 kamigame 的日服同場攻略，每場頁尾附連結。
+
+## 新增或更新賽事
+- 場次清單在 `src/events/index.ts`，格式在 `src/events/types.ts`，攻略內容在 `src/events/{場次}.ts`。沒有攻略檔的場次會依賽道形狀和試算自動列技能，並標示尚未人工整理。
+- 已有完整攻略：CM40、CM41、LoH13。支援卡、PT、種馬卡、耐力試算目前只有 CM40 有。
+- 台服日期是 GameTora 預估，公告後要更新。

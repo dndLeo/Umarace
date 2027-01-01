@@ -1,0 +1,10 @@
+node_modules/
+.cache/
+__pycache__/
+# 打包結果，由 GitHub Actions 產生
+dist/
+dist-single/
+# 只留在本機，不公開
+.claude/
+CLAUDE.md
+CLAUDE.local.md

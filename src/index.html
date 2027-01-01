@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>賽馬娘攻略：身距查詢與賽事</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<nav class="tabs" aria-label="分頁"><button type="button" data-view="tool">賽道查詢</button><button type="button" data-view="guide">賽事攻略</button></nav>
+<main id="guide" class="guide" hidden></main>
+<main id="tool">
+<h1>技能身距試算</h1>
+<section aria-label="場地">
+  <div class="picks"><label>賽場<select id="venue"></select></label><label>賽道<select id="course"></select></label></div>
+</section>
+<section class="course">
+  <h2 id="title"></h2><p id="meta"></p>
+  <div id="track" class="track" aria-hidden="true"></div>
+</section>
+<section id="styles" class="styles" aria-label="跑法"></section>
+<section aria-label="篩選">
+  <div class="chips" id="cats"></div>
+  <div class="chips" id="effs"></div>
+  <div class="row"><input id="q" type="search" placeholder="搜尋技能名稱" aria-label="搜尋技能名稱"><div class="chips" id="opts"></div></div>
+</section>
+<p id="count" role="status"></p>
+<div class="bar"><div id="prog"></div></div>
+<table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table>
+<button type="button" id="more" hidden></button>
+<footer>
+  <p>數字是單獨帶這個技能比不帶快幾身（1 身＝2.5m），隨機位置取 20 點平均。上面先選跑法，點欄位名稱可以換排序，點技能看發動條件。</p>
+  <p>固定條件：速 1800／耐 1300／力 1300／意 1200／智 1200，資質全 A、絕好調、良場地、耐力視為足夠。回復技、耐力技能、技能互相疊加與發動率都不計入。金技的 PT 不含前置白技。</p>
+  <p>模擬引擎修改自 <a href="https://github.com/alpha123/uma-skill-tools">uma-skill-tools</a>（GPL-3.0），繁中名稱與台服差異參考 <a href="https://gametora.com/zh-tw/umamusume/skills">GameTora</a>。非官方工具，<a href="https://github.com/dndLeo/Umarace">原始碼</a>以 GPL-3.0 公開。</p>
+</footer>
+</main>
+<!--JS-->
+</body>
+</html>

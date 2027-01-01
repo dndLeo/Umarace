@@ -1,0 +1,57 @@
+// 算一場要多少耐力、追比和全速衝刺差幾身。用法：node tools/stamina.mjs <場次> [速 力 意 智]
+// 技能用攻略裡的戰馬卡組（styles[腳質].deck），假設全部發動
+import { build } from 'esbuild'; import fs from 'node:fs';
+await build({ stdin: { contents: `export { Bench, STYLES, PREPARED, spread } from './src/core'; export { GameHpPolicy, NoopHpPolicy } from './engine/HpPolicy'; export { RaceSolver } from './engine/RaceSolver'; export { Region } from './engine/Region'; export { getParser } from './engine/ConditionParser'; export { buildBaseStats, buildAdjustedStats, buildSkillData, conditionsWithActivateCountsAsRandom, Perspective } from './engine/RaceSolverBuilder'; export * from './src/skillinfo'; export { pool, gainOf } from './src/deck'; export { EVENTS } from './src/events'; export { default as skills } from './data/skills.json'; export { default as cards } from './data/cards.json';`, resolveDir: '.' }, bundle: true, format: 'esm', outfile: `node_modules/.cache/stamina-${process.pid}.mjs`, logLevel: 'error' });
+const { Bench, STYLES, PREPARED, spread, GameHpPolicy, NoopHpPolicy, RaceSolver, getParser, buildBaseStats, buildAdjustedStats, buildSkillData, conditionsWithActivateCountsAsRandom, infoOf, pool, gainOf, EVENTS, skills, cards } = await import(`../node_modules/.cache/stamina-${process.pid}.mjs`).finally(() => fs.rmSync(`node_modules/.cache/stamina-${process.pid}.mjs`));
+const [ev, ...rest] = process.argv.slice(2), e = EVENTS.find(x => x.id == ev), [speed = 1850, power = 1700, guts = 1200, wisdom = 1300] = rest.map(Number);
+const DT = 1 / 15, MID = { int32: () => 0x80000000, random: () => 0.5, uniform: n => Math.floor(n / 2) }, NAME = { nige: '逃', senkou: '先', sasi: '差', oikomi: '追' };
+const parser = getParser(conditionsWithActivateCountsAsRandom), info = infoOf(skills, PREPARED), res = JSON.parse(fs.readFileSync(`data/results/${e.course}.json`)), benches = {}, pools = {};
+const clone = o => Object.assign(Object.create(Object.getPrototypeOf(o)), o);
+
+/** 跑一趟。o：stamina/guts/power/speed 覆寫、deck 帶卡組技能、contest 中盤搶位、rush 暴衝秒數、debuff 被扣幾 %、heal 回復幾 %、duel 追比、zenkai 全速衝刺 */
+function race(st, o) {
+  const b = benches[st] ??= new Bench(e.course, st), D = b.course.distance, k = STYLES[st], mood = o.mood ?? 2, G = o.guts ?? guts, P = o.power ?? power;
+  const base = buildBaseStats({ speed: o.speed ?? speed, stamina: o.stamina, power: P, guts: G, wisdom, strategy: k, distanceAptitude: 'S', surfaceAptitude: 'A', strategyAptitude: 'A' }, mood), horse = buildAdjustedStats(base, b.course, 1);
+  const ids = o.deck === false ? [] : pools[st] ??= pool((e.plan?.styles[st].deck ?? []).map(x => x[0]), cards, info, gainOf(info, id => res[st][id] && { b: res[st][id][0], lo: 0, hi: 0 }, e, st)).map(x => x.id);
+  const pending = ids.flatMap(id => buildSkillData(base, b.params, b.course, b.whole, parser, id, 1).filter(x => x.regions[0].start < 9999).map(x => { const r = spread(x.samplePolicy, x.regions); return { skillId: id, perspective: x.perspective, rarity: x.rarity, extraCondition: x.extraCondition, effects: x.effects.map(clone), trigger: r[Math.floor(r.length / 2)] }; }));
+  const hp = new GameHpPolicy(b.course, 1, MID), pick = hp.getLastSpurtPair.bind(hp); let full = null, share = 1;
+  hp.getLastSpurtPair = (s, max, t2) => { const r = pick(s, max, t2); if (full === null) full = r[0] == -1; return [-1, max]; };
+  // 下坡省體力看運氣，估需求時不算
+  hp.tick = (s, dt) => { hp.hp -= hp.hpPerSecond({ phase: s.phase, isPaceDown: s.isPaceDown, isDownhillMode: false, isKakari: false }, s.currentSpeed) * share * dt; };
+  const pacer = b.pacer && new RaceSolver({ horse: { ...horse, strategy: STYLES.nige }, course: b.course, hp: NoopHpPolicy, skills: [], rng: MID });
+  const s = new RaceSolver({ pacer, horse, course: b.course, hp, skills: pending, rng: MID }), last = b.course.straights.at(-1).start;
+  let extra = 0, prev = 0, t = 0, v = 0, hit = null, tLast = null, cyc = 0, onC = false, onS = false, onD = false, duelHp = null, hurt = false, low = 1;
+  const cost = d => d * (D < 1801 ? 0.3 : D < 2101 ? 0.5 : D < 2201 ? 0.8 : D < 2401 ? 1 : D < 2601 ? 1.1 : 1.2), dC = (Math.sqrt(P / 1500) * 2 + (G / 3000) ** 0.2) * 0.1 * (st == 'nige' ? 0.8 : 1), dS = (500 * G) ** 0.6 * 1e-4, dD = (200 * horse.guts) ** 0.708 * 1e-4, aD = (160 * horse.guts) ** 0.59 * 1e-4;
+  while (s.pos + extra < D) {
+    prev = s.pos + extra; s.step(DT); t += DT; const pos = s.pos + extra, sec = pos / D * 24;
+    share = 1;
+    if (o.contest !== false) {
+      if (sec >= 10 && sec < 15) { if (cyc % 3 < DT) { hp.hp -= 20 * (cost(st == 'nige' ? 1.2 : 1) + 0.5); if (!onC) { s.modifiers.targetSpeed.add(dC); onC = true; } } cyc += DT; }
+      if (onC && (cyc % 3 >= 2 || sec >= 15)) { s.modifiers.targetSpeed.add(-dC); onC = false; }
+      if (st == 'nige') { const on = pos > 150 && sec < 8 && t < 150 / 18 + Math.sqrt(700 * G) * 0.012; if (on != onS) { s.modifiers.targetSpeed.add(on ? dS : -dS); onS = on; } if (on) share = 1.4; }
+    }
+    if (o.rush && sec >= 4 && pos < D / 6 + o.rush * 20) share *= 1.6;
+    if (!hurt && pos > D / 2) { hurt = true; hp.hp = Math.min(hp.maxHp, hp.hp + hp.maxHp * ((o.heal ?? 0) - (o.debuff ?? 0)) / 100); }
+    if (pos >= last) {
+      tLast ??= t; const r = hp.hpRatioRemaining();
+      if (duelHp === null && t - tLast >= 2) { duelHp = r; if (o.duel && r >= 0.15) { s.modifiers.targetSpeed.add(dD); s.modifiers.accel.add(aD); onD = true; } }
+      if (onD && r < 0.05) { s.modifiers.targetSpeed.add(-dD); s.modifiers.accel.add(-aD); onD = false; low = r; }
+    }
+    if (o.zenkai && pos >= D * 2 / 3 && (hit !== null || s.currentSpeed >= s.lastSpurtSpeed - 0.01)) {
+      hit ??= pos; v += 0.068 * 0.0006 * Math.sqrt(500 * horse.power) * [0, 0.996, 0.985, 0.975, 1][k] / (D / 1000) * 1.5 * DT;
+      extra += v * DT; hp.hp -= (hp.hpPerSecond({ phase: 2 }, s.currentSpeed + v) - hp.hpPerSecond({ phase: 2 }, s.currentSpeed)) * DT;
+    }
+  }
+  return { t: t - DT * (s.pos + extra - D) / (s.pos + extra - prev), full, left: hp.hp / hp.maxHp, spurt: s.lastSpurtSpeed, hit, duelHp, kept: low == 1, n: pending.length };
+}
+const gap = (a, b) => (a.t - b.t) * a.spurt / 2.5, rich = 3000;
+const need = (st, o, ok) => { for (let x = 600; x <= 2600; x += 20) if (ok(race(st, x == 0 ? o : { ...o, stamina: x }))) return x; return '>2600'; };
+const run = r => r.full && r.left > 0, duel = r => run(r) && r.duelHp >= 0.15 && r.left >= 0.05;
+console.log(`${e.id} 賽道 ${e.course}　速${speed} 力${power} 意${guts} 智${wisdom}　距離 S、絕好調、下坡省體力不算`);
+for (const st of Object.keys(NAME)) {
+  const A = {}, B = { rush: 5, debuff: 6 }, row = (o, ok) => [0, 5.5].map(heal => need(st, { ...o, heal }, ok)).join('/');
+  console.log(`${NAME[st]}（${race(st, { stamina: rich }).n} 招）需要耐力，無回復/一個金回復：跑得完 ${row(A, run)}｜追比全程 ${row({ ...A, duel: true }, duel)}｜暴衝5秒＋中兩個金降體力，跑得完 ${row(B, run)}｜同前追比全程 ${row({ ...B, duel: true }, duel)}`);
+  console.log(`  不進溫存 ${row(A, r => r.full && r.left > 0.04)}｜全速衝刺跑得完 ${row({ ...A, zenkai: true }, run)}、加追比 ${row({ ...A, zenkai: true, duel: true }, duel)}`);
+  const R = o => race(st, { stamina: rich, ...o }), n = R({}), d = g => R({ duel: true, guts: g });
+  console.log(`  追比幾身 ${[600, 900, 1200, 1400, 1600].map(g => `意${g} ${gap(R({ guts: g }), d(g)).toFixed(2)}`).join('、')}｜追比中 意1200→1400 ${gap(d(1200), d(1400)).toFixed(2)}、沒追比 ${gap(R({ guts: 1200 }), R({ guts: 1400 })).toFixed(2)}｜力1500→1700 ${gap(R({ power: 1500, duel: true }), R({ power: 1700, duel: true })).toFixed(2)}｜速1650→1850 ${gap(R({ speed: 1650, duel: true }), R({ speed: 1850, duel: true })).toFixed(2)}｜全速衝刺 ${gap(n, R({ zenkai: true })).toFixed(2)}（${R({ zenkai: true }).hit?.toFixed(0)}m 起）`);
+}
