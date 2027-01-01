@@ -11,8 +11,10 @@ export type Trap = string | [Style[], string];
 export type Plan = {
 	lead: string[], keys: string[], best: Style,
 	styles: { [k in Style]: { verdict: string, why: string, must: Pick[], good: string[], inherit: Pick[], cards?: string, deck?: CardPick[], stud?: CardPick[], stats: string } },
-	/** 加速度建議湊到多少，和 tables 的「加速要帶多少」一致 */
+	/** 加速度建議湊到多少（含固有） */
 	accel: string,
+	/** 各腳質：加速合計 0.2、0.4、0.6、0.8、1.0 各快幾身（tools/accel.mjs），和建議怎麼湊 */
+	accels: { [k in Style]: [number[], string] },
 	chars: Char[], stats: [string, string][], tables?: Table[], team: string[], trap: Trap[], dates?: [string, string][], sources: [string, string][]
 };
 export type Event = { id: string, kind: 'cm' | 'loh', no: number, name: string, course: number, season: number, weather: number, ground: number, est: string, jp: string, plan?: Plan };

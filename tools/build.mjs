@@ -70,6 +70,8 @@ for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {
   };
 }
 // 每個角色的技能順序是 tools/order.mjs 先算好的；攻略或身距改過就提醒重算
+// 加速度：有幾種觸發條件取最高的
+const r3 = v => Math.round(v * 1000) / 1000, accel = i => r3(Math.max(...skills[i].alternatives.map(a => a.effects.reduce((v, y) => v + (y.type == 31 && y.target == 1 ? y.modifier / 1e4 : 0), 0))));
 const order = {}, saved = JSON.parse(read('data/order.json')), old = new Set();
 if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.parse(results[e.course]))) {
   const x = saved[j.key]?.find(y => y.name == j.name && y.look == j.look), n = i => table[i].name;
@@ -83,16 +85,16 @@ if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.pa
   const ser = i => String(i).slice(0, 5), known = new Set(j.list.map(w => ser(w.t[0].id))), plain = kit.own.filter(i => !known.has(ser(i)) && !(skills[i].cat == 'white' && kit.own.some(y => y != i && ser(y) == ser(i) && skills[y].cat == 'gold'))).map(i => skills[i].name);
   const fast = x.take.filter(isFast), rest = x.take.filter(t => !isFast(t)), cut = Math.max(10, rest.length - 6);
   const tag = (i, k) => { const p = turned[i] && turned[i] != i ? turned[i] : pink[i]; return k == '繼承' ? titleOf({ name: n(i), who: owners[i] }, k) : (p ? `${skills[p].name}（${n(i)}進化）` : n(i)) + (k ? `（${k}）` : ''); }, show = ([i,,, k]) => tag(i, k);
-  // 加速度：有幾種觸發條件取最高的；同系列先點白技再升金技，合計只算最高的那個。繼承固有編號長，各自一組
-  const r3 = v => Math.round(v * 1000) / 1000, accel = i => r3(Math.max(...skills[i].alternatives.map(a => a.effects.reduce((v, y) => v + (y.type == 31 && y.target == 1 ? y.modifier / 1e4 : 0), 0))));
-  const now = i => turned[i] ?? pink[i] ?? i, most = {}; for (const [i] of fast) { const k = skills[i].cat == 'inherit' ? i : ser(i); most[k] = Math.max(most[k] ?? 0, accel(now(i))); }
-  (order[j.key] ??= []).push({ accel: [r3(j.own.reduce((v, i) => v + accel(i), 0)), r3(Object.values(most).reduce((v, y) => v + y, 0))], name: x.name, look: x.look, grow: kit.grow?.[0] ?? 0, evo: x.evo.map(([i, o, up, s, rest]) => [skills[i].name, skills[o].name, up, s, rest.map(y => skills[y].name), (s ? scen.evo.find(y => y[0] == i)[2] : evo[i]) ?? '']),
-    other: [...new Set(Object.values(kit.evo))].filter(o => !turned[o]).map(o => [skills[o].name, none(o)]), scen: scen ? [scen.name, scen.max, scen.limit] : null, plain, fast: fast.map(t => [show(t), accel(now(t[0]))]), first: rest.slice(0, 10).map(show), next: rest.slice(10, cut).map(show), last: rest.slice(cut).reverse().map(show), skip: x.drop.map(([i, w, k]) => tag(i, k) + (w ? '（點到前一階就好）' : '')), deck: x.deck.map(c => [c, cards[c].name, TYPE[cards[c].type], x.swap.some(w => w.in == c)]), swap: x.swap.map(w => ({ out: cards[w.out].name, in: cards[w.in].name, day: cards[w.in].date, est: cards[w.in].est ?? 0, up: w.up, own: w.own, more: w.more.map(n), less: w.less.map(n) })), weak: x.weak.slice(0, 3).map(([i, b, u, c]) => [n(i), b, u, c]) });
+  const now = i => turned[i] ?? pink[i] ?? i;
+  // 白技、金技分開列：試算時一步點到金技的，前面補上要先點的白技（加速那組裡，白技沒有加速就不列，只寫進化後的粉技）
+  const split = l => l.flatMap(t => { const w = skills[t[0]].cat == 'gold' ? info.base(t[0], table) : t[0]; return w == t[0] || x.take.some(y => y[0] == w) ? [t] : [[w, 0, 0, t[3]], t]; });
+  (order[j.key] ??= []).push({ accel: r3(j.own.reduce((v, i) => v + accel(i), 0)), name: x.name, look: x.look, grow: kit.grow?.[0] ?? 0, evo: x.evo.map(([i, o, up, s, rest]) => [skills[i].name, skills[o].name, up, s, rest.map(y => skills[y].name), (s ? scen.evo.find(y => y[0] == i)[2] : evo[i]) ?? '']),
+    other: [...new Set(Object.values(kit.evo))].filter(o => !turned[o]).map(o => [skills[o].name, none(o)]), scen: scen ? [scen.name, scen.max, scen.limit] : null, plain, fast: split(fast).map(t => [show(t), accel(now(t[0]))]).filter(y => y[1]), first: split(rest.slice(0, 10)).map(show), next: split(rest.slice(10, cut)).map(show), last: split(rest.slice(cut)).reverse().map(show), skip: x.drop.map(([i, w, k]) => tag(i, k) + (w ? '（點到前一階就好）' : '')), deck: x.deck.map(c => [c, cards[c].name, TYPE[cards[c].type], x.swap.some(w => w.in == c)]), swap: x.swap.map(w => ({ out: cards[w.out].name, in: cards[w.in].name, day: cards[w.in].date, est: cards[w.in].est ?? 0, up: w.up, own: w.own, more: w.more.map(n), less: w.less.map(n) })), weak: x.weak.slice(0, 3).map(([i, b, u, c]) => [n(i), b, u, c]) });
 }
 // 因子：加速技照原本的身距順序、不排 CP；其他照 CP 值（疊上去多幾身 ÷ 因子的花費）由高到低，取這種腳質所有推薦角色的平均
 for (const [key, d] of Object.entries(decks)) { const all = d.factors.map(([i, f]) => {
   const v = (saved[key] ?? []).flatMap(x => (x.cp ?? []).filter(y => y[0] == i).map(y => y[1])), up = v.reduce((a, x) => a + x, 0) / (v.length || 1);
-  return [i, f, Math.round(up * 100) / 100, Math.round(up / (skills[i].sp * PLAN.factor) * 1e4) / 100];
+  return [i, f, Math.round(up * 100) / 100, Math.round(up / (skills[i].sp * PLAN.factor) * 1e4) / 100, accel(i)];
 }), fast = x => ['accel', 'both'].includes(table[x[0]].eff); d.factors = [...all.filter(fast).slice(0, 6), ...all.filter(x => !fast(x)).sort((a, b) => b[3] - a[3]).slice(0, 10)]; }
 // 攻略寫要拿、每個角色的試算卻都不用點，多半是文字沒跟著改
 for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {})) for (const [n, why] of q.must) if (order[e.id + st]?.every(x => x.skip.some(k => k.split('（')[0] == n)) && !/有剩 PT|不急|就不用/.test(why)) console.warn('推薦技能試算後不用點', e.id, st, n);

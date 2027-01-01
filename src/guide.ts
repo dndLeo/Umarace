@@ -158,10 +158,17 @@ ${rich.length ? `<p>這場綠技多的卡（戰馬、種馬都能用）：</p><u
 
 	const skillOrder = (x?: (typeof order)[string][number]) => {
 		let at = 0;
-		const goal = ev().plan!.accel, [own, sum] = x?.accel ?? [0, 0];
-		const chips = (a: string[]) => `<ol class="sk" style="counter-reset:n ${(at += a.length) - a.length}">${a.map(n => `<li>${n}</li>`).join('')}</ol>`;
-		return !x ? '' : `${deckOf(x)}${islandHtml(x)}${evoHtml(x)}${x.fast.length ? `<h4>先點加速（加速度建議 ${goal}）</h4>${chips(x.fast.map(([n, v]) => `${n}<b class="ac">+${v}</b>`))}<p class="sub">${own ? `角色固有 ${own}＋` : ''}上面全點 ${sum}${own ? `，合計 ${+(own + sum).toFixed(3)}` : ''}。位置隨機的可能落空，超過建議量當備用。同一招從白技升金技，只算金技的數字。</p>` : ''}<h4>再點速度（CP 值高到低）</h4>${chips(x.first)}${x.next.length ? `<h4>接著點</h4>${chips(x.next)}` : ''}${x.last.length ? `<h4>PT 不夠先放掉（由左到右放）</h4><p>${x.last.join('、')}</p>` : ''}${x.skip.length ? `<h4>不用點</h4><p>${x.skip.join('、')}</p>` : ''}${x.plain.length ? `<h4>自帶但算不出身距</h4><p>${x.plain.join('、')}（回復等技能，看耐力需要再點）</p>` : ''}${x.weak.length ? `<h4>單看很高，一起帶就縮水</h4><p>${x.weak.map(([n, b, u, c]) => `${n}（單獨 ${b.toFixed(2)} 身，疊上去只多 ${u.toFixed(2)} 身，要 ${c} PT）`).join('、')}</p>` : ''}
-<p class="sub">只有角色固有免費，自帶技能、繼承固有、卡片和因子一起逐招算「加上去還能多幾身」除以 PT（CP 值），由高到低排；有用的加速技一律先點。自帶技能照原價、繼承固有照七折算進總 PT。看名次的技能，常跑的名次合不上時不算發動。</p>`;
+		const goal = ev().plan!.accel, own = x?.accel ?? 0;
+		// 固有本身有加速度時，建議量扣掉固有，寫還要補多少
+		const need = goal.replace(/[\d.]+/g, v => String(Math.max(0, +(+v - own).toFixed(3)))), enough = Math.max(...goal.match(/[\d.]+/g)!.map(Number)) <= own;
+		const advice = !own ? `加速度建議 ${goal}` : enough ? `固有 ${own} 已經夠，不用再補` : `扣掉固有 ${own}，建議再補 ${need}`;
+		// 括號裡的來源縮小，合成一個標籤，手機上才不會超過兩行
+		const small = (n: string) => n.replace(/（.*）/, m => `<small>${m.replaceAll('）（', '・')}</small>`);
+		const [fastBy, how] = ev().plan!.accels[S.style], row = (t: string, a: string[]) => `<tr><th scope="row">${t}</th>${a.map(v => `<td>${v}</td>`).join('')}</tr>`, r1 = (v: number) => Math.round(v * 10) / 10;
+		const accelTable = `<table class="info acs"><thead><tr><th scope="col">加速合計</th>${fastBy.map((_, i) => `<th scope="col">${((i + 1) * .2).toFixed(1)}</th>`).join('')}</tr></thead><tbody>${row(`${NAME[S.style][0]}馬快幾身`, fastBy.map(v => r1(v).toFixed(1)))}${row('比前一格多', fastBy.map((v, i) => i ? `+${(r1(v) - r1(fastBy[i - 1])).toFixed(1)}` : ''))}</tbody></table><p>湊法 ${how}</p>`;
+		const chips = (a: string[]) => `<ol class="sk" style="counter-reset:n ${(at += a.length) - a.length}">${a.map(n => `<li>${small(n)}</li>`).join('')}</ol>`;
+		const plainList = (t: string, a: string[]) => a.length ? `<h4>${t}</h4><ul class="sk">${a.map(n => `<li>${small(n)}</li>`).join('')}</ul>` : '';
+		return !x ? '' : `${deckOf(x)}${islandHtml(x)}${evoHtml(x)}${x.fast.length ? `<h4>先點加速（${advice}）</h4>${chips(x.fast.map(([n, v]) => `${n}${v ? `<b class="ac">+${v}</b>` : ''}`))}${accelTable}` : ''}<h4>再點速度（CP 值高到低）</h4>${chips(x.first)}${x.next.length ? `<h4>接著點</h4>${chips(x.next)}` : ''}${plainList('PT 不夠先放掉（由左到右放）', x.last)}${plainList('不用點', x.skip)}${plainList('自帶但算不出身距（回復等，看耐力需要再點）', x.plain)}${plainList('單看很高，一起帶就縮水（單獨→疊上去）', x.weak.map(([n, b, u, c]) => `${n}<small class="row">${b.toFixed(2)}→${u.toFixed(2)} 身，${c} PT</small>`))}`;
 	};
 	const useful = (e: Event) => `<h3>好用的技能</h3>${decks[e.id + S.style] ? '<p class="sub">推薦的戰馬卡、種馬卡給得到的有效技能全部列出，小字是哪張卡給的。種馬卡的要做成因子再繼承。</p>' : ''}`;
 	/** 一般技能：攻略點名的排前面，再接卡片給得到的全部有效技能 */
@@ -186,7 +193,7 @@ ${rich.length ? `<p>這場綠技多的卡（戰馬、種馬都能用）：</p><u
 	// 適合做因子的技能：加速技不排 CP，其他照 CP 值由高到低
 	function factorHtml(list: (typeof decks)[string]['factors'], who: (from: [number, boolean][]) => string) {
 		const fast = (id: string) => ['accel', 'both'].includes(skills![id].eff), rest = list.filter(x => !fast(x[0]));
-		return table('適合做因子的加速技', list.filter(x => fast(x[0])).map(([id, from]) => line(id, who(from))).join(''))
+		return table('適合做因子的加速技', list.filter(x => fast(x[0])).map(([id, from,,, ac]) => line(id, who(from)).replace('</th>', `</th><td class="n">+${ac}</td>`)).join('')).replace('<th scope="col">平均', '<th scope="col">加速度</th><th scope="col">平均')
 			+ (rest.length ? `<h4>適合做因子的速度技（CP 值高到低）</h4><p class="sub">CP＝疊在整套技能上，每 100 PT 還能多幾身，取這種腳質推薦角色的平均。</p><table><thead><tr><th scope="col">技能</th><th scope="col">CP</th><th scope="col">疊上去</th></tr></thead><tbody>${rest.map(([id, from, up, cp]) => `<tr><th scope="row"><b class="c-${skills![id].cat}"></b><span>${esc(skills![id].name)}<small>${esc(`${skills![id].sp} PT・${who(from)}`)}</small></span></th><td class="n">${cp.toFixed(2)}</td><td>${up.toFixed(2)} 身</td></tr>`).join('')}</tbody></table>` : '');
 	}
 	function support(e: Event) {
