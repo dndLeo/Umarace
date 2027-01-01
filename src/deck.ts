@@ -103,9 +103,9 @@ export function budget(got: Got[], factors: string[], s: Skills, value: (id: str
 export function usable(war: number[], mine: Cards, stud: number[], studCards: Cards, s: Skills, gain: (id: string) => number) {
 	const out: { [id: string]: [number[], number[]] } = {}, add = (id: string, side: 0 | 1, c: number) => { if (gain(id) > 0.05 && !(out[id] ??= [[], []])[side].includes(c)) out[id][side].push(c); };
 	([[war, mine, 0], [stud, studCards, 1]] as const).forEach(([ids, cards, side]) => ids.forEach(c => [...cards[c].event, ...cards[c].hint].map(String).filter(n => s[n]).forEach(n => {
-		const white = ladder(n, s).find(x => !isGold(x, s));
+		const whites = ladder(n, s).filter(x => !isGold(x, s)); // ○和◎當成兩個技能，都列
 		if (isGold(n, s) && !side) add(n, side, c);
-		if (white) add(white, side, c);
+		for (const w of whites) add(w, side, c);
 	})));
 	return Object.entries(out).map(([id, [a, b]]) => [id, a, b] as const);
 }

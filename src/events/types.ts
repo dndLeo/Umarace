@@ -15,7 +15,7 @@ export type Plan = {
 	accel: string,
 	/** 各腳質：加速合計 0.2、0.4、0.6、0.8、1.0 各快幾身（tools/accel.mjs） */
 	accels: { [k in Style]: number[] },
-	chars: Char[], stats: [string, string][], tables?: Table[], team: string[], trap: Trap[], dates?: [string, string][], sources: [string, string][]
+	chars: Char[], stats: [string, string][], tables?: Table[], team: string[], trap: Trap[], sources: [string, string][]
 };
 export type Event = { id: string, kind: 'cm' | 'loh', no: number, name: string, course: number, season: number, weather: number, ground: number, est: string, jp: string, plan?: Plan };
 

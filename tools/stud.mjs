@@ -19,4 +19,12 @@ while (best.length < 6) best.push(all.filter(c => !best.includes(c) && valid([..
 for (let go = true; go;) { go = false; for (let i = F.length; i < 6; i++) for (const c of all) { const d = best.map((x, j) => j == i ? c : x); if (valid(d) && score(d) > score(best) + 1e-9) { best = d; go = true; } } }
 const show = d => { const m = settleStud(d, cards, s, aim, gain).cards; console.log(d.map(label).join('、'), '分數', score(d).toFixed(2)); console.log('  補到', want.map(([id, w]) => [id, w, sources(id, d, m, s)]).filter(x => x[2].length).map(([id, w, o]) => `${w < 1 ? '(保險)' : ''}${s[id].name}${gain(id)}←${o.map(x => cards[x.card].name + (x.gold ? '金' : '') + (x.sure ? '' : '?')).join('/')}`).join('、')); };
 show(best);
+// 現在攻略用的六張：分數，以及換成哪張 SR 會更好（SR 好入手，要一起比）
+const now = (e.plan?.styles[st].stud ?? []).filter(x => x[1] != '替換').map(x => x[0]);
+if (now.length == 6) {
+  console.log('【現在】'); show(now); const keep = e.plan.styles[st].stud.filter(x => x[1] == '必備').map(x => x[0]);
+  const sr = now.flatMap((o, i) => keep.includes(o) ? [] : all.filter(c => cards[c].rare == 2 && !now.includes(c)).map(c => now.map((x, j) => j == i ? c : x)).filter(valid).map(d => [score(d) - score(now), o, d[i], d])).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]);
+  console.log('換成 SR 會更好：', sr.slice(0, 5).map(([v, o, c]) => `${label(o)}→${label(c)} +${v.toFixed(2)}`).join('、') || '沒有'); if (sr[0]) show(sr[0][3]);
+}
+console.log('SR 前 8', all.filter(c => cards[c].rare == 2).map(c => [c, sum(src.get(c))]).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([c, v]) => label(c) + v.toFixed(2)).join('、'));
 console.log('單卡前 14', all.map(c => [c, sum(src.get(c))]).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([c, v]) => label(c) + v.toFixed(2)).join('、'));
