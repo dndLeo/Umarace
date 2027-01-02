@@ -135,7 +135,9 @@ if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.pa
   // 只有加速、沒有提速的技能，就算 CP 值低、排在後面才買，也列在「加速度技能」
   const pure = t => table[turned[t[0]] ?? t[0]]?.eff == 'accel';
   // 加速度技能：自帶 → 推薦加速選中的 → 金技 → 白技（含繼承固有）；同一組裡照加速度由大到小，一樣大的照單獨快幾身
-  const serOf = t => skills[t[0]].cat == 'inherit' ? t[0] : ser(t[0]), fastList = split([...fast, ...add, ...spare, ...rest.filter(pure)]).filter(t => accel(now(t[0])));
+  const serOf = t => skills[t[0]].cat == 'inherit' ? t[0] : ser(t[0]), fastAll = split([...fast, ...add, ...spare, ...rest.filter(pure)]).filter(t => accel(now(t[0])));
+  // 自帶的進化技列了，同系列自帶的前一階白技就不列（點到金技後會被取代，加速度不能相加）；卡片、因子給的白技照列
+  const evolved = new Set(fastAll.filter(t => t[3] == '自帶' && now(t[0]) != t[0]).map(serOf)), fastList = fastAll.filter(t => t[3] != '自帶' || now(t[0]) != t[0] || !evolved.has(serOf(t)));
   const part = t => t[3] == '自帶' ? 0 : picked.includes(serOf(t)) ? 1 : skills[t[0]].cat == 'gold' ? 2 : 3;
   const sortFast = () => fastList.sort((a, b) => part(a) - part(b) || accel(now(b[0])) - accel(now(a[0])) || solo(b) - solo(a));
   // 速度技能：金技在前、白技（含繼承固有）在後，同一組裡照頁面寫的馬身由多到少，一樣多的照 CP 值（疊上去多幾身 ÷ PT）；一步點到金技的，白技沿用同一個 CP 值
