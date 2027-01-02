@@ -23,7 +23,7 @@ export function drainPlan(list = []) {
   const key = [...tally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''; return { base: key ? key.split(',') : [], own: list.filter(x => x.swap.length || drainsOf(x).join() != key) };
 }
 /** 各場建議跑大逃的馬：只列在「大逃」，不列在「逃」。照 kamigame 評級表的標籤：「大逃げ」放這裡，「逃げ」不放，兩種都能跑的看編成例把她當哪種用。只有有「強勢領頭」事件的角色能放（無聲鈴鹿、目白善信、大德太陽、雙渦輪、葛城榮主、踢踏城市、神業） */
-export const BIG = { cm43: ['目白善信'], cm44: ['雙渦輪'], cm45: ['雙渦輪'], cm46: ['葛城榮主', '雙渦輪', '踢踏城市'], cm47: ['目白善信'], cm48: ['無聲鈴鹿'], cm49: ['雙渦輪'], cm50: ['雙渦輪'], cm51: ['雙渦輪'], cm52: ['目白善信'], loh16: ['神業'] };
+export const BIG = { cm40: ['無聲鈴鹿'], cm43: ['目白善信'], cm44: ['雙渦輪'], cm45: ['雙渦輪'], cm46: ['葛城榮主', '雙渦輪', '踢踏城市'], cm47: ['目白善信'], cm48: ['無聲鈴鹿'], cm49: ['雙渦輪'], cm50: ['雙渦輪'], cm51: ['雙渦輪'], cm52: ['目白善信'], loh16: ['神業'] };
 export const bigOf = (id, list = []) => list.filter(x => BIG[id]?.includes(x.name));
 /** 耐力表：能力值、場地、卡組、耗體力技（含另外算的馬）；order＝data/order.json */
 export const staminaSign = (e, order) => hash([codeOf('tools/stamina.mjs'), source().courses[e.course], e.ground, styles(e).map(([st, q]) => [st, statsOf(e, st), main(q), drainPlan(order[e.id + st]).base, drainPlan(order[e.id + st]).own.map(x => [x.name, x.look, x.deck, drainsOf(x)])]), bigOf(e.id, order[e.id + 'nige']).map(x => [x.name, x.look, x.deck, drainsOf(x)])]);

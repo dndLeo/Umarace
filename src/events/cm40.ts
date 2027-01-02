@@ -16,6 +16,7 @@ export const plan: Plan = {
 		'<b>追比（並排加速）：</b>意志力 1600、全程追比約快 2.9 身。'
 	],
 	best: 'sasi',
+	big: { verdict: '可以帶', why: '帶隊拉開距離，幫時代創世。' },
 	styles: {
 		sasi: {
 			verdict: '最推薦', why: '愛如往昔最強，支援卡最齊。',
@@ -131,7 +132,7 @@ export const plan: Plan = {
 		{ name: '萊茵實力', look: 'Eternal Fairytale', style: 'senkou', tier: 'A', date: '2026-11-23', own: '永無止境地閃耀光輝', evo: ['后冠飛撲！'], why: '自己跑也強，更重要的是拿來當繼承父母。' },
 		{ name: '黃金巨匠', look: '總攬', style: 'oikomi', tier: 'S', date: '2026-06-27', own: '吾之霸道，無人能阻', evo: ['吾意即為天理', '王威絢爛'], why: '追馬首選，加速不看名次。' },
 		{ name: '菱亞馬遜', look: 'Hungry Veil', style: 'oikomi', tier: 'A', date: '2024-09-29', own: '超大份量！一口定情！', evo: ['鬥魂入刀！', '誓約的一擊'], why: '沒有黃金巨匠時的追馬選擇。' },
-		{ name: '無聲鈴鹿', look: '波浪間的綠寶石', style: 'nige', tier: 'B', date: '2024-12-02', own: '邁向水平線的彼端', evo: ['琉璃色的逃脫', '奔馳於蒼天的陣風'], why: '真的要用逃馬時的首選，起跑搶領頭強。' },
+		{ name: '無聲鈴鹿', look: '波浪間的綠寶石', style: 'nige', tier: 'B', big: [[1220, 1400, 130, 325], ['1700＋5 個金回', '1700＋5 個金回', 100, 310]], date: '2024-12-02', own: '邁向水平線的彼端', evo: ['琉璃色的逃脫', '奔馳於蒼天的陣風'], why: '真的要用逃馬時的首選，起跑搶領頭強。' },
 		{ name: '北部玄駒', look: '壓軸好戲・慶鶴之志', style: 'nige', tier: 'B', need: [1340, 1505, 125, 365], date: '2024-05-02', own: '吉兆驚天大放送！', evo: ['一起飛向未來吧！', '必勝的開場白！'], why: '加速只要在第 1～3 名，比其他逃馬穩。' }
 	],
 	accel: '0.6～0.8',
@@ -146,7 +147,7 @@ export const plan: Plan = {
 		{ title: '耐力要多少', head: ['腳質', '不進溫存', '全程追比', '一個白回抵', '一個金回抵'], rows: [['逃', '1360', '1510', '125', '370'], ['先', '980', '1045', '55', '195'], ['差', '1060', '1120', '55', '190'], ['追', '1120', '1195', '55', '200']],
 			notes: [] },
 	],
-	team: ['<b>省力：</b>愛如往昔＋兩隻帶「獨佔力」的降速馬。', '<b>穩定：</b>先或差一到兩隻，其餘降速馬。', '<b>全主力：</b>先行兩隻＋差一隻。'],
+	team: ['<b>省力：</b>愛如往昔＋兩隻帶「獨佔力」的降速馬。', '<b>穩定：</b>先或差一到兩隻，其餘降速馬。', '<b>帶隊：</b>時代創世＋大逃馬一隻＋降速馬一隻。', '<b>全主力：</b>先行兩隻＋差一隻。'],
 	trap: [[['oikomi'], '<b>逼近的身影、直線一口氣：</b>無效。'], '<b>登山家、直線加速：</b>平均不到 0.15 身。', '<b>京都賽場、主要距離：</b>加的是耐力。', [['nige'], '<b>只靠正面突破這類終盤隨機加速：</b>好壞差很多，不能代替下坡加速。'], [['senkou', 'sasi'], '<b>只靠機不可失、正面突破這類終盤隨機加速：</b>好壞差很多，不能代替下坡加速。'], [['oikomi'], '<b>只靠機不可失這類終盤隨機加速：</b>好壞差很多，不能代替下坡加速。']],
 	sources: [...START, ...ISLAND, GT('cm', 40), ['巴哈：台服 2027 年 1 月活動日曆（正式日期）', 'https://forum.gamer.com.tw/C.php?bsn=34421&snA=15151'], ['砂井裏鍵系主任：秋華賞研究報告（影片）', 'https://www.youtube.com/watch?v=myR5ZTGz6qQ'], ['巴哈：戰馬屬性面板與 PT 取捨以及加速選擇', 'https://forum.gamer.com.tw/C.php?bsn=34421&snA=15081'], ['巴哈：LoH12 札幌 2600 配卡與 PT 算法', 'https://forum.gamer.com.tw/C.php?bsn=34421&snA=15076'], ['GameWith 全速衝刺條件', 'https://gamewith.jp/uma-musume/article/show/578809'], ['GameWith 因子提高能力上限', 'https://gamewith.jp/uma-musume/article/show/360428'], KG('同場因子周回', '382424553202161887'), ['12/27 平衡性調整公告', 'https://forum.gamer.com.tw/C.php?bsn=34421&snA=15116'], ['比賽機制公式整理', 'https://docs.google.com/document/d/15VzW9W2tXBBTibBRbZ8IVpW6HaMX8H0RP03kq6Az7Xg/mobilebasic'], ['Game8 無人島能力上限', 'https://game8.jp/umamusume/700415'], KG('同場攻略', '383428483520430444'), KG('同場賽道解說', '381809834581866324'), ['巴哈姆特 GNN 卡池日期', 'https://gnn.gamer.com.tw/detail.php?sn=317573']]
 };
