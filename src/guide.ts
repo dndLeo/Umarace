@@ -14,7 +14,7 @@ import { PLAN, SCENARIO } from './deck';
 import { titleOf } from './title';
 
 const NAME: {[k: string]: [string, string]} = { nige: ['逃', '領頭'], senkou: ['先', '前列'], sasi: ['差', '居中'], oikomi: ['追', '後追'] };
-const KIND = { cm: '冠軍聯賽 CM', loh: '群英聯賽 LoH' }, SHORT = { cm: 'CM', loh: 'LoH' };
+const SHORT = { cm: 'CM', loh: 'LoH' };
 const plainText = (s: string) => s.replace(/<[^>]+>/g, '');
 /** 支援卡縮圖；名字就在旁邊，所以不用替代文字 */
 /** 這張表放在每隻馬的區域，不放頁尾 */
@@ -158,9 +158,9 @@ export function guideView(root: HTMLElement) {
 	}
 	/** 這隻馬的卡片技能、自帶技能、繼承固有全部點完要多少 PT */
 	function ptHtml(x: (typeof order)[string][number]) {
-		const near = (v: number) => Math.round(v / 50) * 50, scen = SCENARIO.find(s => s.name == x.scen?.[0]), have = scen?.have ?? PLAN.have, [n, cards, m, own, raw, low] = x.pt, all = cards + own + PLAN.fixed, row = (t: string, v: number) => `<tr><th scope="row">${t}</th><td>${near(v)}</td><td>${near(v * PLAN.sharp)}</td></tr>`;
+		const near = (v: number) => Math.round(v / 50) * 50, scen = SCENARIO.find(s => s.name == x.scen?.[0]), have = x.expect ? near(x.expect) : scen?.have ?? PLAN.have, [n, cards, m, own] = x.pt, all = cards + own + PLAN.fixed, row = (t: string, v: number) => `<tr><th scope="row">${t}</th><td>${near(v)}</td><td>${near(v * PLAN.sharp)}</td></tr>`;
 		const left = [1, PLAN.sharp].map(k => have - all * k).map(v => `<td>${v >= 110 ? `剩 ${near(v)}，約再點 ${Math.floor(v / 110)} 招因子` : v > -100 ? '剛好用完' : `<b>少 ${near(-v)}</b>`}</td>`).join('');
-		return `<h4>技能全點完要多少 PT</h4><table class="info"><thead><tr><th scope="col">花在哪</th><th scope="col">沒有切者</th><th scope="col">有切者</th></tr></thead><tbody>${row(`卡片的 ${n} 個有用技能`, cards)}${m ? row(`自帶的 ${m} 個有用技能`, own) : ''}${row(`精髓＋${PLAN.uniq} 個繼承固有`, PLAN.fixed)}<tr><th scope="row"><b>合計</b></th><td><b>${near(all)}</b></td><td><b>${near(all * PLAN.sharp)}</b></td></tr><tr><th scope="row">以練到 ${have} PT 來算</th>${left}</tr></tbody></table>`;
+		return `<h4>技能全點完要多少 PT</h4><table class="info"><thead><tr><th scope="col">花在哪</th><th scope="col">沒有切者</th><th scope="col">有切者</th></tr></thead><tbody>${row(`卡片的 ${n} 個有用技能`, cards)}${m ? row(`自帶的 ${m} 個有用技能`, own) : ''}${row(`精髓＋${PLAN.uniq} 個繼承固有`, PLAN.fixed)}<tr><th scope="row"><b>合計</b></th><td><b>${near(all)}</b></td><td><b>${near(all * PLAN.sharp)}</b></td></tr><tr><th scope="row">${x.expect ? `以期望總 PT ${have} 來算` : `以練到 ${have} PT 來算`}</th>${left}</tr></tbody></table>`;
 	}
 	// 技能順序：加速度技能、速度技能、降速技、不用點
 	/** 無人島五次建設：照這隻馬的六張卡排 */
@@ -259,7 +259,7 @@ ${d.none.length ? `<p class="sub">沒有支援卡給的因子：${d.none.join('�
 		const trap = (p?.trap ?? []).flatMap(t => typeof t == 'string' ? [t] : t[0].includes(S.style) ? [t[1]] : []);
 		const title = (x: Event) => `第${x.no}屆${x.name ? ' ' + x.name : ''}`;
 		root.innerHTML = `<h1>賽事攻略</h1>
-<div class="pick"><span id="pick">場次（★＝有完整攻略）</span><details class="drop"><summary aria-labelledby="pick event"><span id="event"><b>${SHORT[e.kind]} ${title(e)}</b><i>${place(c)}</i></span></summary><div>${(['cm', 'loh'] as const).map(k => `<h4>${KIND[k]}</h4>${live().filter(x => x.kind == k).map(x => `<button type="button" data-event="${x.id}"${x.id == S.id ? ' aria-current="true"' : ''}><b>${x.plan ? '★ ' : ''}${title(x)}</b><i>${place(courses[x.course])}</i></button>`).join('')}`).join('')}</div></details></div>
+<div class="pick"><span id="pick">場次（★＝有完整攻略）</span><details class="drop"><summary aria-labelledby="pick event"><span id="event"><b>${SHORT[e.kind]} ${title(e)}</b><i>${place(c)}</i></span></summary><div>${live().map(x => `<button type="button" data-event="${x.id}"${x.id == S.id ? ' aria-current="true"' : ''}><b>${x.plan ? '★ ' : ''}${SHORT[x.kind]} ${title(x)}</b><i>${place(courses[x.course])}</i></button>`).join('')}</div></details></div>
 <h2>${title(e)}　${place(c)}</h2>
 ${dl([['台服日期', when(e)], ['環境', [['', '順', '逆', '', '直'][c.turn], ['季節隨機', '春', '夏', '秋', '冬'][e.season], ['天候隨機', '晴', '陰', '雨', '雪'][e.weather], ['場地隨機', '良', '稍差', '差', '極差'][e.ground]].join(' ')],
 			...(c.courseSetStatus.length ? [['賽場加成', c.courseSetStatus.map((s: number) => ['', '速度', '耐力', '力量', '意志力', '智力'][s]).join('、')] as [string, string]] : [])])}

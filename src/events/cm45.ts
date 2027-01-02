@@ -126,7 +126,7 @@ export const plan: Plan = {
 		{ name: '北幸樽前', look: '繁星．光華．船隻', style: 'senkou', tier: 'B', date: '2024-05-14', own: '閃耀吧☆苫小牧', evo: ['用苫小牧美食大飽口福！', '全力奔跑吧！苫小牧之星'], why: '固有：第 3～4 名，終盤加速。' },
 		{ name: '貴婦人', look: 'Regina dei fiori', style: 'senkou', tier: 'B', date: '2025-12-27', own: '烈華的洗禮', evo: ['──請讓開', 'Power Am I'], why: '固有：第 1～5 名，彎道上提速。' },
 		{ name: '小栗帽', look: '奇蹟白星', style: 'senkou', tier: 'B', date: '2023-04-03', own: '聖夜的奇蹟跑者！', why: '固有：要先發動回復技，賽程過半提速加加速。' },
-		{ name: '泡泡糖小子', look: 'POPPING!', style: 'senkou', tier: 'B', need: [1060, 1110, 55, 200], date: '2026-02-13', own: '先驅拓夢，實現的半途', evo: ['俊傑的餘裕', '初陣花道'], why: '固有：第 1～5 名，中盤後半提速。' },
+		{ name: '泡泡糖小子', look: 'POPPING!', style: 'senkou', tier: 'B', date: '2026-02-13', own: '先驅拓夢，實現的半途', evo: ['俊傑的餘裕', '初陣花道'], why: '固有：第 1～5 名，中盤後半提速。' },
 		{ name: 'ヴィクトワールピサ', look: 'Lueur Angélique', style: 'sasi', tier: 'S', date: '2027-07-17', own: '固有［Lueur Angélique］', evo: ['率直的心（ヴィクトワールピサ進化）', '天衣無縫（ヴィクトワールピサ進化）'], why: '固有：中盤後半提速。' },
 		{ name: '黃金旅程', look: 'Sunlit Outsider', style: 'sasi', tier: 'A', date: '2027-04-20', own: '固有［Sunlit Outsider］', evo: ['最終直線提速，體力充足更強（黃金旅程進化）', '好奇心（黃金旅程進化・往前1）'], why: '固有：賽程過半提速，衝刺時再加速。' },
 		{ name: '黃金城市', look: 'Boho Flare', style: 'sasi', tier: 'A', date: '2026-10-29', own: 'Silent Sunset Gold', evo: ['Wild Runway', '金黃色的熱浪'], why: '固有：跑完 40% 後提速。' },

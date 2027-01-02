@@ -116,10 +116,9 @@ export function lineup(e: Event, st: Style, cards: Cards, s: Skills, row: (id: s
 	const must = q.must.map(x => Object.keys(s).find(i => s[i].name == x[0] && s[i].cat == 'white')).filter((i): i is string => !!i && !G.includes(i)), aim = [...G, ...must], stud1 = settleStud(stud, cards, s, aim, gain, wants(q.stud));
 	return { gain, war, stud, W, war1, mine, got, G, must, aim, stud1, factors: G.filter(i => sources(i, stud, stud1.cards, s).length) };
 }
-/** 要排順序的技能：卡片給的（每招用各自的提示折扣，再整體調到平均 75%），加上種馬補得到的因子 */
+/** 要排順序的技能：卡片給的（每招用各自的靈感折扣：事件給的級數＋跳一次靈感就點掉），加上種馬補得到的因子 */
 export function wares(x: ReturnType<typeof lineup>, s: Skills) {
-	const k = PLAN.real * x.got.reduce((a, g) => a + g.pt, 0) / lowest(x.got, x.war, x.mine, s);
-	return [...x.got.map(g => ({ f: false, t: tiers(g, x.war, x.mine, s).map(y => ({ id: y.id, cost: Math.round(Math.min(y.cost * k, s[y.id].sp || 0)) })) })), ...x.factors.map(id => ({ f: true, t: [{ id, cost: Math.round((s[id].sp || 0) * PLAN.factor) }] }))];
+	return [...x.got.map(g => ({ f: false, t: tiers(g, x.war, x.mine, s).map(y => ({ id: y.id, cost: Math.round(y.cost) })) })), ...x.factors.map(id => ({ f: true, t: [{ id, cost: Math.round((s[id].sp || 0) * PLAN.factor) }] }))];
 }
 /** data/order.json 一個角色的結果。evo：[進化技能, 原本的金技, 進化多幾身（null＝金技不值得點）, 是不是劇本的, 沒選的]；cp：每招白技疊在整套上多幾身（排因子用）；deck：這隻馬用的六張；swap：和共用卡組差在哪（own＝共用卡組有她本人所以一定要換，more／less＝多了、少了哪些技能）。take：照順序點的 [技能, 花費, 疊上去多幾身, 來源（自帶、繼承、因子，空白＝卡片）]；drop：PT 不夠先放掉的，越前面越不划算，true＝只點白技就好；weak：單看很高、疊上去縮水的 [技能, 單獨幾身, 疊上去幾身, 花費] */
 export type Order = { name: string, look: string, evo: [string, string, number | null, boolean, string[]][], total: number, take: [string, number, number, string][], drop: [string, boolean, string, number, number][], weak: [string, number, number, number][], cp: [string, number][], deck: number[], swap: { out: number, in: number, up: number, own: boolean, more: string[], less: string[] }[] };

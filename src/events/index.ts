@@ -48,7 +48,9 @@ const LIST: Event[] = [
 ];
 
 const DAYS = schedule as unknown as { [id: string]: Days };
-export const EVENTS = LIST.map(e => DAYS[e.id] ? { ...e, est: DAYS[e.id].run[0].split(' ')[0], days: DAYS[e.id] } : e);
+/** 日服舉辦的第一天，選單照它排 */
+const jpDay = (e: Event) => +new Date(e.jp.split('～')[0]);
+export const EVENTS = [...LIST].sort((a, b) => jpDay(a) - jpDay(b)).map(e => DAYS[e.id] ? { ...e, est: DAYS[e.id].run[0].split(' ')[0], days: DAYS[e.id] } : e);
 /** 結束日的隔天 0 點（台灣時間）起算結束，從場次選單移除；沒有公布結束時間的不算 */
 export const over = (e: Event, now = Date.now()) => { const d = e.days?.run[1]; if (!d) return false; const [y, m, day] = d.split(' ')[0].split('/').map(Number); return now >= Date.UTC(y, m - 1, day + 1) - 8 * 36e5; };
 /** 場次選單列出的：還沒結束的；全部結束時照舊全列，畫面才不會是空的 */

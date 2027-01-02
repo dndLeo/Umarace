@@ -30,6 +30,21 @@ function baseTargetSpeed(horse: HorseParameters, course: CourseData, phase: Phas
 		0.002;
 }
 
+export namespace StaminaSyoubu {
+	export function distanceFactor(distance: number) {
+		if (distance < 2101) return 0.0;
+		else if (distance < 2201) return 0.5;
+		else if (distance < 2401) return 1.0;
+		else if (distance < 2601) return 1.5;  // [攻略網] 2024/10/29 改版後的值，原本 1.2
+		else return 1.8;  // [攻略網] 原本 1.5
+	}
+
+	export function calcApproximateModifier(stamina: number, distance: number) {
+		const randomFactor = 1.0;  // TODO implement random factor scaling based on power (unclear how this works currently)
+		return Math.sqrt(stamina - 1200) * 0.0085 * distanceFactor(distance) * randomFactor;
+	}
+}
+
 function lastSpurtSpeed(horse: HorseParameters, course: CourseData) {
 	let v = (baseTargetSpeed(horse, course, 2) + 0.01 * baseSpeed(course)) * 1.05 +
 		Math.sqrt(500.0 * horse.speed) * Speed.DistanceProficiencyModifier[horse.distanceAptitude] * 0.002 +
@@ -190,6 +205,7 @@ export class RaceSolver {
 	accel: number
 	baseTargetSpeed: number[]
 	lastSpurtSpeed: number
+	syoubuSpeed: number  // [攻略網] 持久力對決：要達到的全力衝刺速度，發動後變成 Infinity
 	lastSpurtTransition: number
 	sectionModifier: number[]
 	baseAccel: number[]
@@ -346,6 +362,7 @@ export class RaceSolver {
 		// similarly this must also come after the first round of skill activations
 		this.baseTargetSpeed = ([0,1,2] as Phase[]).map(phase => baseTargetSpeed(this.horse, this.course, phase));
 		this.lastSpurtSpeed = lastSpurtSpeed(this.horse, this.course);
+		this.syoubuSpeed = this.course.distance > 2100 ? this.lastSpurtSpeed : Infinity;  // [攻略網]
 		this.lastSpurtTransition = -1;
 
 		// roll for section first and then do the check second to avoid rolling the rng a data-dependent number of times
@@ -464,6 +481,7 @@ export class RaceSolver {
 		this.updateKakari();
 		this.updatePositionKeep();
 		this.updateLastSpurtState();
+		this.updateSyoubu();
 		this.updateTargetSpeed();
 		this.applyForces();
 		this.currentSpeed = Math.min(halfv + 0.5 * dt * this.accel + this.modifiers.oneFrameAccel, this.getMaxSpeed());
@@ -531,6 +549,13 @@ export class RaceSolver {
 		if (this.pos >= this.lastSpurtTransition) {
 			this.isLastSpurt = true;
 		}
+	}
+
+	/** [攻略網] 持久力對決（スタミナ勝負）：超過 2100m、耐力（算上幹勁和綠技，超過 1200 的部分不減半）超過 1200，終盤跑到全力衝刺的最高速後，目標速度再提高，持續到終點 */
+	updateSyoubu() {
+		if (this.phase < 2 || this.currentSpeed < this.syoubuSpeed - 1e-6) return;
+		this.syoubuSpeed = Infinity;
+		if (this.horse.rawStamina > 1200) this.modifiers.targetSpeed.add(StaminaSyoubu.calcApproximateModifier(this.horse.rawStamina, this.course.distance));
 	}
 
 	updateTargetSpeed() {

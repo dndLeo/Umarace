@@ -52,8 +52,11 @@ function race(st, o) {
   }
   return { t: t - DT * (s.pos + extra - D) / (s.pos + extra - prev), full, left: hp.hp / hp.maxHp, spurt: s.lastSpurtSpeed, hit, duelHp, kept: low == 1, n: pending.length };
 }
-const gap = (a, b) => (a.t - b.t) * a.spurt / 2.5, rich = 3000;
-const need = (st, o, ok) => { for (let x = 200; x <= 2600; x += 20) if (ok(race(st, { ...o, stamina: x }))) return x; return '>2600'; };
+const gap = (a, b) => (a.t - b.t) * a.spurt / 2.5, rich = 4000;
+// 超過 2100m 時，耐力從持久力對決會發動的 1160（絕好調算起來超過 1200）找起，所以列出的都是含持久力對決的需求
+const FLOOR = JSON.parse(fs.readFileSync('data/courses.json'))[e.course].distance > 2100 ? 1160 : 200, TOP = 4000;
+const seek = (st, o, ok, step, from = FLOOR) => { let lo = Math.ceil(from / step) - 1, hi = TOP / step + 1; while (hi - lo > 1) { const m = lo + hi >> 1; ok(race(st, { ...o, stamina: m * step })) ? hi = m : lo = m; } return hi * step; };
+const need = (st, o, ok) => { const x = seek(st, o, ok, 20); return x > TOP ? '>' + TOP : x; };
 const run = r => r.full && r.left > 0, duel = r => run(r) && r.duelHp >= 0.15 && r.left >= 0.05;
 console.log(`${e.id} 賽道 ${e.course}　速${speed} 力${power} 根${guts} 智${wisdom}　距離 S、絕好調、下坡省體力不算`);
 for (const st of Object.keys(NAME)) {
@@ -67,11 +70,11 @@ for (const st of Object.keys(NAME)) {
 }
 // 追比時一個回復技抵多少耐力：白回 1.5%、金回 5.5%，都在中途發動
 const trade = (st, who) => {
-  const fine = o => { let lo = 39, hi = 520; while (hi - lo > 1) { const m = lo + hi >> 1; duel(race(st, { duel: true, ...o, stamina: m * 5 })) ? hi = m : lo = m; } return hi * 5; }, a = fine({});
+  const fine = (o, low) => seek(st, { duel: true, ...o }, duel, 5, low), a = fine({});
   // CAP＝劇本的耐力上限：練到上限還不夠時，改算還要幾個金回（最多找到 8 個），白回、金回抵的耐力從那裡起算
   const cap = +process.env.CAP || Infinity, more = ok => { for (let n = 0; n <= 8; n++) if (ok(race(st, { stamina: cap, heal: 5.5 * n }))) return n; return '8 個以上'; };
-  const H = a > cap ? [0, 1, 2, 3, 4, 5, 6, 7, 8].find(n => duel(race(st, { duel: true, stamina: cap, heal: 5.5 * n }))) : 0, from = H ? fine({ heal: 5.5 * H }) : a;
-  console.log(`${NAME[st]}${who} 追比全程 ${a}｜一個白回抵 ${from - fine({ heal: 5.5 * (H || 0) + 1.5 })}、一個金回抵 ${from - fine({ heal: 5.5 * (H || 0) + 5.5 })}${a > cap ? `｜練到 ${cap} 還要金回：追比全程 ${H ?? '8 個以上'}、不進溫存 ${more(r => r.full && r.left > 0.04)}` : ''}`);
+  const H = a > cap ? [0, 1, 2, 3, 4, 5, 6, 7, 8].find(n => duel(race(st, { duel: true, stamina: cap, heal: 5.5 * n }))) : 0, from = fine({ heal: 5.5 * (H || 0) }, 200);   // 抵多少耐力：帶了回復後可能低到不發動持久力對決，所以從 200 找起
+  console.log(`${NAME[st]}${who} 追比全程 ${a}｜一個白回抵 ${from - fine({ heal: 5.5 * (H || 0) + 1.5 }, 200)}、一個金回抵 ${from - fine({ heal: 5.5 * (H || 0) + 5.5 }, 200)}${a > cap ? `｜練到 ${cap} 還要金回：追比全程 ${H ?? '8 個以上'}、不進溫存 ${more(r => r.full && r.left > 0.04)}` : ''}`);
 };
 for (const st of Object.keys(NAME)) trade(st, '');
 // 換過卡的馬（data/order.json 的 swap）各算一次，填進攻略 chars 的 need

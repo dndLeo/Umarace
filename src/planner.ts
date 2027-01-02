@@ -51,7 +51,7 @@ export function plannerView(root: HTMLElement) {
 	// ---- 固定的骨架，之後只換各區的內容 ----
 	function frame() {
 		root.innerHTML = `<h1>技能配置推薦</h1>
-<section class="box">${step(1, '比賽')}<select id="p-event" aria-label="比賽">${(['cm', 'loh'] as const).map(k => `<optgroup label="${k == 'cm' ? '冠軍聯賽 CM' : '群英聯賽 LoH'}">${live().filter(e => e.kind == k).map(e => `<option value="${e.id}"${e.id == S.event ? ' selected' : ''}>${k == 'cm' ? 'CM' : 'LoH'} 第${e.no}屆　${place(courses[e.course])}</option>`).join('')}</optgroup>`).join('')}</select></section>
+<section class="box">${step(1, '比賽')}<select id="p-event" aria-label="比賽">${live().map(e => `<option value="${e.id}"${e.id == S.event ? ' selected' : ''}>${e.kind == 'cm' ? 'CM' : 'LoH'} 第${e.no}屆　${place(courses[e.course])}</option>`).join('')}</select></section>
 <section id="p-team"></section><section id="p-list" class="box"></section>
 <section id="p-go" class="box"><div class="go"><label>剩餘 PT<input id="p-pt" type="number" inputmode="numeric" min="1" max="30000" step="1" placeholder="例如 7000" value="${esc(S.pt)}"></label><label class="tick"><input id="p-sharp" type="checkbox"${S.sharp ? ' checked' : ''}>有切者</label><button type="button" id="p-ok" class="main">確認</button></div><p id="p-note" class="sub" role="status"></p></section>
 <section id="p-out" aria-live="polite"></section>
