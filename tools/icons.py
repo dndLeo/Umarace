@@ -23,6 +23,10 @@ for name, look in sorted(who):
 for c in json.loads((ROOT / 'node_modules/.cache/cards-used.json').read_text('utf-8')):
     if grab(f'supportcard/support{c}/support_card_s_{c}', 144, c): ids[str(c)] = c
     else: bad.append(f'支援卡 {c} 遊戲檔裡沒有圖')
+# 台服還沒上線的先用 GameTora 的圖，遊戲檔有了就會自動換掉；還沒有時留著舊的
+used = {f'{n}|{l}' for n, l in who} | set(map(str, json.loads((ROOT / 'node_modules/.cache/cards-used.json').read_text('utf-8'))))
+for k, i in json.loads((ROOT / 'data/icons.json').read_text('utf-8')).items():
+    if k in used and k not in ids and (OUT / f'{i}.webp').exists(): ids[k] = i
 for f in OUT.glob('*.webp'):
     if int(f.stem) not in ids.values(): f.unlink()
 (ROOT / 'data/icons.json').write_text(json.dumps(ids, ensure_ascii=False, indent=0, sort_keys=True) + '\n', 'utf-8')

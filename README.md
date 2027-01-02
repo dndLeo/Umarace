@@ -43,7 +43,7 @@
 
 ## 來源與授權
 - `engine/` 修改自 [alpha123/uma-skill-tools](https://github.com/alpha123/uma-skill-tools)（版本見 `engine/UPSTREAM_COMMIT`），修改處標 `[攻略網]`。**GPL-3.0**：公開上線時整個工具的原始碼也要以 GPL-3.0 提供。
-- 繁中名稱、台服實裝狀態與台服差異數值取自 [GameTora](https://gametora.com/zh-tw/umamusume/skills)。遊戲內容版權屬 Cygames，`data/icons/` 的圖片也是，不在本專案的授權範圍。
+- 繁中名稱、台服實裝狀態與台服差異數值取自 [GameTora](https://gametora.com/zh-tw/umamusume/skills)。遊戲內容版權屬 Cygames，`data/icons/` 的圖片也是（台服還沒上線的卡片和衣裝，圖片取自 GameTora），不在本專案的授權範圍。
 - 技能順序的想法參考 [Umalator](https://github.com/alpha123/uma-tools)（GPL-3.0：疊在已選技能上算、扣掉已學的白技、套提示折扣）和 umax-tools（組好後再試替換），程式是自己寫的。
 - 沒有使用 dobometools 的程式或資料，只拿它的數字做驗證。
 - 賽事攻略的環境、角色、能力值、支援卡整理自 kamigame 的日服同場攻略，每場頁尾附連結。
