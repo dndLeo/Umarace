@@ -126,7 +126,7 @@ export const plan: Plan = {
 		{ name: '北幸樽前', look: '粉藍海洋．地方偶像', style: 'senkou', tier: 'SS', need: [720, 770, 40, 150], date: '2025-11-30', own: '躍出海面☆蹦跳貝殼', evo: ['感謝的故鄉組曲', '朝著北海全力衝刺'], why: '全部技能都不看名次，分數最穩。記得繼承「五獸齊聚奏響彩光」來觸發進化加速。' },
 		{ name: '希望城市', look: 'Red Devil Gear', style: 'nige', tier: 'SS', date: '2027-01-07（卡池到 1/17）', own: 'Punkish Bite', evo: ['看我把賽場踏凹！'], why: '跑逃也很強，但前半段搶位置比醒目飛鷹弱。' },
 		{ name: '醒目飛鷹', look: '光輝☆舞棒者', style: 'nige', tier: 'SS', date: '2026-09-01', own: 'Forward March!', evo: ['送上爆熱情回覆☆', '站位零號！'], why: '沙地逃馬裡最會搶位置，起跑也穩；終盤火力比希望城市低一點。' },
-		{ name: '創升', look: 'Twilit Neo-Kagura', style: 'nige', tier: 'SS', need: [820, 880, 45, 155], date: '2027-02-26', own: '固有［Twilit Neo-Kagura］', evo: ['磐石的架式（創升進化）', '第 3 彎道往前（創升進化）'], why: '固有在序盤後半提速，容易搶到位置。' },
+		{ name: '創升', look: '黑夜新神樂', style: 'nige', tier: 'SS', need: [820, 880, 45, 155], date: '2027-02-26', own: '超速地熱解放', evo: ['主導勝機', '我可不會錯過這個機會呢☆'], why: '固有在序盤後半提速，容易搶到位置。' },
 		{ name: '第一紅寶', look: 'Flowing Blue', style: 'sasi', tier: 'B', date: '2025-07-31', own: '蒼炎', evo: ['霹靂閃電'], why: '技能適合，但沙地資質是 G，要靠因子改。' },
 		{ name: '愛麗數碼', look: '愛麗♡殭屍', style: 'sasi', tier: 'B', need: [800, 850, 40, 150], date: '2024-02-01', own: '萌到讓我活過來了！', evo: ['沸騰起來啦～～！！'], why: '沙地資質 A，不用改資質就能上。' }
 	],

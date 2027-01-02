@@ -126,7 +126,7 @@ export const plan: Plan = {
 		{ name: '比布魯斯', look: "Éclat d'été", style: 'sasi', tier: 'A', date: '2026-12-17', own: '愛戀☆假期！', evo: ['出發吧！前往海上絲綢之路！'], why: '固有能接上終盤，還能自己學「急降」；但要看名次。' },
 		{ name: '川上公主', look: '水干撫子', style: 'sasi', tier: 'A', date: '2025-03-03', own: '爽快剛勁', evo: ['暴衝猛姬☆急轉直下！！'], why: '下坡技剛好對上這條賽道；要在第 4～7 名。' },
 		{ name: '里見皇冠', look: '晴島花麗', style: 'sasi', tier: 'A', date: '2026-12-02', own: '連鎖夏雷！', evo: ['浪上的壓軸戲法', '輝煌的魔術'], why: '中盤火力高、不看名次；加速要外補。' },
-		{ name: '時代創世', look: '璀璨的編篡者', style: 'senkou', tier: 'S', date: '2026-10-15', own: 'Weaving History', evo: ['創世的一頁'], why: '加速條件寬鬆，又自帶「跨越憧憬」，先行首選。固有會讓之後發動的進化技能持續時間加倍，劇本的粉技一定要進化。' },
+		{ name: '時代創世', look: '璀璨的編纂者', style: 'senkou', tier: 'S', date: '2026-10-15', own: 'Weaving History', evo: ['創世的一頁'], why: '加速條件寬鬆，又自帶「跨越憧憬」，先行首選。固有會讓之後發動的進化技能持續時間加倍，劇本的粉技一定要進化。' },
 		{ name: '貴婦人', look: 'Regina dei fiori', style: 'senkou', tier: 'S', date: '2025-12-27', own: '烈華的洗禮', evo: ['──請讓開', 'Power Am I'], why: '中盤、終盤都強，加速有保底。' },
 		{ name: '萊茵實力', look: 'Eternal Fairytale', style: 'senkou', tier: 'A', date: '2026-11-23', own: '永無止境地閃耀光輝', evo: ['后冠飛撲！'], why: '自己跑也強，更重要的是拿來當繼承父母。' },
 		{ name: '黃金巨匠', look: '總攬', style: 'oikomi', tier: 'S', date: '2026-06-27', own: '吾之霸道，無人能阻', evo: ['吾意即為天理', '王威絢爛'], why: '追馬首選，加速不看名次。' },

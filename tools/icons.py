@@ -4,8 +4,9 @@
 """
 import io, json, pathlib, re, sqlite3, sys
 import UnityPy
+from names import patch
 ROOT = pathlib.Path(__file__).resolve().parent.parent; OUT = ROOT / 'data/icons'
-cards = json.loads((ROOT / '.cache/gametora/character-cards.json').read_text('utf-8'))
+cards = patch('character-cards', json.loads((ROOT / '.cache/gametora/character-cards.json').read_text('utf-8')))
 db = sqlite3.connect(f'file:{pathlib.Path(sys.argv[1]).as_posix()}?mode=ro', uri=True); dat = pathlib.Path(sys.argv[2])
 who = {(m[1], m[3]) for f in (ROOT / 'src/events').glob('*.ts') for m in re.finditer(r"name: '([^']+)', look: (['\"])(.+?)\2, style:", f.read_text('utf-8'))}
 OUT.mkdir(exist_ok=True); ids = {}; bad = []

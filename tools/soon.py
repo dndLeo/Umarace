@@ -1,8 +1,10 @@
-"""補上台服還沒有譯名、但攻略要先用到的技能（下一個劇本的進化技能等），併進 data/skills.json。名稱用描述代替，不自己翻譯。
+"""補上台服還沒有譯名、但攻略要先用到的技能（下一個劇本的進化技能等），併進 data/skills.json。名稱先用遊戲檔的官方名（tools/names.py），沒有才用描述代替，不自己翻譯。
 台服上線、GameTora 有譯名後，把 SOON 對應那行刪掉，再照 README 重產 skills.json。
 用法: python -X utf8 tools/soon.py，再跑 IDS=<印出的編號> node tools/precompute.mjs 補算身距，最後 python -X utf8 tools/gametora.py cards"""
 import json
 from pathlib import Path
+from names import names, patch
+OFFICIAL = names()['skills']  # 遊戲檔裡的官方名稱，有就不用描述
 ROOT = Path(__file__).resolve().parent.parent; CAT = {1: 'white', 2: 'gold', 3: 'unique', 4: 'unique', 5: 'unique', 6: 'evo'}
 SOON = {
     '412011': '我先失陪！（溫泉鄉進化）', '412021': '先發必勝（溫泉鄉進化）', '412041': '絕佳良機（溫泉鄉進化）', '412051': '真本事（溫泉鄉進化）',
@@ -118,6 +120,7 @@ def general(k, x):
 def kind(x): e = {y['type'] for c in x['condition_groups'] for y in c['effects']}; return '加速' if 31 in e else '往前' if 22 in e else '提速' if 27 in e else '回復' if 9 in e else '能力'
 
 def put(k, x, name, cat):
+    name = OFFICIAL.get(k, name)
     s[k] = {'name': name, 'cat': cat, 'rarity': x['rarity'], 'sp': x.get('cost') if cat in ('white', 'gold', 'inherit') else None, 'icon': str(x['iconid']),
             'alternatives': [{'precondition': c.get('precondition') or '', 'condition': c['condition'], 'baseDuration': 10 ** 8 if c.get('base_time') == -1 else c.get('base_time', 0), 'effects': [{'type': e['type'], 'target': e.get('target') or 1, 'modifier': e.get('value', 0)} for e in c['effects']]} for c in x['condition_groups']]}
     done.append(k)
@@ -131,7 +134,7 @@ if __name__ == '__main__':
         # 固有的繼承版掛在本體底下
         if x.get('gene_version'): put(str(x['gene_version']['id']), x['gene_version'], name, 'inherit')
     # 下面自動補：還沒譯名的角色（自帶、固有、進化）、支援卡技能和劇本進化
-    cs = json.loads((ROOT / '.cache/gametora/character-cards.json').read_text('utf-8')); cards = json.loads((ROOT / '.cache/gametora/support-cards.json').read_text('utf-8')); by = {x['card_id']: x for x in cs}
+    cs = patch('character-cards', json.loads((ROOT / '.cache/gametora/character-cards.json').read_text('utf-8'))); cards = json.loads((ROOT / '.cache/gametora/support-cards.json').read_text('utf-8')); by = {x['card_id']: x for x in cs}
     want = {i for x in cs for t in ('innate', 'awakening') for i in x.get('skills_' + t) or []} | {i for x in cards if x['rarity'] > 1 for i in (x.get('event_skills') or []) + ((x.get('hints') or {}).get('hint_skills') or [])}
     for k in sorted(map(str, want)):
         if k not in s and k in g and not g[k].get('name_tw') and g[k]['rarity'] in (1, 2): put(k, g[k], general(k, g[k]), CAT[g[k]['rarity']])

@@ -12,12 +12,13 @@
   python tools/gametora.py chars                     重產 data/chars.json（角色自帶的技能、進化自哪個金技）
 """
 import datetime as D, json, pathlib, re, sys, urllib.request
+from names import patch
 sys.stdout.reconfigure(encoding='utf-8')
 ROOT = pathlib.Path(__file__).resolve().parent.parent; C = ROOT / '.cache/gametora'; URL = 'https://gametora.com/data/'
 FILES = ['racetracks', 'history/pre_santa_anita/racetracks', 'static/evo_strings', 'skills', 'character-cards', 'support-cards', 'dict/evrew', 'training_events/ssr', 'training_events/sr', 'gacha/char_banners', 'gacha/support_banners', 'events/champions-meeting', 'events/league-of-heroes', 'zh_tw/events/champions-meeting', 'zh_tw/events/league-of-heroes']
 def get(u): return urllib.request.urlopen(urllib.request.Request(URL + u, headers={'User-Agent': 'Mozilla/5.0'}), timeout=60).read()
 def path(k): return C / (k.replace('/', '_') + '.json')
-def load(k): return json.loads(path(k).read_text('utf-8'))
+def load(k): return patch(k, json.loads(path(k).read_text('utf-8')))  # 台服名稱先用 GameTora 的，沒有的用遊戲檔的（data/names.json）
 def day(t): return D.datetime.fromtimestamp(t, D.timezone(D.timedelta(hours=8))).strftime('%Y-%m-%d')
 
 def fetch():
@@ -121,7 +122,7 @@ def chars():
     """角色衣裝自帶的技能：{「名字|衣裝」: {own: [初始＋覺醒技能], evo: {進化技能: 原本的金技}, grow: 速耐力根智的成長率%}}，只收台服有譯名的"""
     s = usable(); g = load('skills'); out = {}
     for x in load('character-cards'):
-        i = x['card_id']; look = x.get('title_tw') or SOON_LOOKS.get(i) or x['title']; name = x.get('name_tw') or x['name_jp']  # 台服沒名稱的用日文名、英文衣裝名
+        i = x['card_id']; look = x.get('title_tw') or x['title']; name = x.get('name_tw') or x['name_jp']  # 台服沒名稱的用日文名、英文衣裝名
         own = [k for k in dict.fromkeys((x.get('skills_innate') or []) + (x.get('skills_awakening') or [])) if str(k) in s]
         out[f"{name}|{look.strip('[]')}"] = {'own': own, 'evo': {k['id']: k['pre_evo']['old'] for k in g if (k.get('pre_evo') or {}).get('card_id') == i and str(k['id']) in s}, 'grow': x['stat_bonus']}
     (ROOT / 'data/chars.json').write_text('{\n' + ',\n'.join(f'{json.dumps(k, ensure_ascii=False)}:' + json.dumps(v, separators=(',', ':')) for k, v in out.items()) + '\n}\n', 'utf-8')
@@ -159,11 +160,6 @@ def choices():
             if sum(map(bool, o)) > 1: out.setdefault(c, []).append(o)
     return out, lv
 
-# 台服還沒有衣裝名、但攻略要先用到的角色：{衣裝ID: 顯示的衣裝名}
-SOON_LOOKS = {111401: 'Heroína Inocente', 100603: 'Cinderella Gray'}
-
-# 台服還沒有名稱、但攻略要先用到的卡：{卡片ID: 顯示名稱}
-SOON_CARDS = {30276: '保科健子'}
 # 日服到台服大約差幾天，沒有卡池預估的卡用這個推
 LAG = 485
 
@@ -173,7 +169,7 @@ def cards():
     for x in load('support-cards'):
         tw = (ban.get(x['support_id']) or {}).get('banners', {}).get('zh_tw') or []
         d = x.get('release_zh_tw') or (day(min(b['start'] for b in tw)) if tw else (D.date.fromisoformat(x['release']) + D.timedelta(LAG)).isoformat() if x['release'] > '2025-10-29' else None)
-        name = x.get('name_tw') or SOON_CARDS.get(x['support_id']) or x['name_jp']  # 台服還沒名稱的用日文名
+        name = x.get('name_tw') or x['name_jp']  # 台服還沒名稱的用日文名
         if x['rarity'] < 2 or not d or not name: continue
         ok = lambda ids: [i for i in ids or [] if str(i) in s]
         c = out[x['support_id']] = {'name': name, 'type': x['type'], 'rare': x['rarity'], 'date': d, 'v': stats(x), 'event': ok(x.get('event_skills')), 'hint': ok((x.get('hints') or {}).get('hint_skills'))}
