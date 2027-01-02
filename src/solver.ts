@@ -2,7 +2,7 @@
 // 這裡只決定要比較哪幾套，實際跑分交給 odds.ts（網頁上由多個 Worker 分攤）。
 /** 戰馬的五圍（面板值）和適性：場地、距離、腳質，各是 'S' 或 'A' */
 export type Build = { speed: number, stamina: number, power: number, guts: number, wisdom: number, apt: [string, string, string] };
-export type Setup = { course: number, style: string, build: Build, /** 出賽匹數 */ runners: number, /** 角色固有，免費 */ own: string[], /** 這種腳質常跑的名次 */ seat: number[], /** 要在第幾名才發動；沒列＝不限 */ rank: { [id: string]: number[] } };
+export type Setup = { course: number, /** 場地：1 良、2 略差、3 差、4 極差；LoH 隨機，當成良 */ ground: number, style: string, build: Build, /** 出賽匹數 */ runners: number, /** 角色固有，免費 */ own: string[], /** 這種腳質常跑的名次 */ seat: number[], /** 要在第幾名才發動；沒列＝不限 */ rank: { [id: string]: number[] } };
 export type Needs = { [id: string]: { n: number, from: string[] } };
 /** 一招：t＝一階一階買（白技 → ◎或金技）；floor＝必點到第幾階 */
 export type Ware = { t: { id: string, cost: number }[], floor: number };

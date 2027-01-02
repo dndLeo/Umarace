@@ -175,7 +175,9 @@ export function buildBaseStats(horseDesc: HorseDesc, mood: Mood) {
 		distanceAptitude: parseAptitude(horseDesc.distanceAptitude, 'distance'),
 		surfaceAptitude: parseAptitude(horseDesc.surfaceAptitude, 'surface'),
 		strategyAptitude: parseAptitude(horseDesc.strategyAptitude, 'strategy'),
-		rawStamina: horseDesc.stamina * motivCoef
+		rawStamina: horseDesc.stamina * motivCoef,
+		// [攻略網] 腳程十足：減半後的力量 × 幹勁，再加回超過 1200 的另一半；不看場地
+		chargePower: adjustOvercap(horseDesc.power) * motivCoef + 0.5 * Math.max(horseDesc.power - 1200, 0)
 	});
 }
 
@@ -192,7 +194,8 @@ export function buildAdjustedStats(baseStats: HorseParameters, course: CourseDat
 		distanceAptitude: baseStats.distanceAptitude,
 		surfaceAptitude: baseStats.surfaceAptitude,
 		strategyAptitude: baseStats.strategyAptitude,
-		rawStamina: baseStats.rawStamina
+		rawStamina: baseStats.rawStamina,
+		chargePower: baseStats.chargePower
 	});
 }
 
@@ -231,6 +234,7 @@ function isTarget(self: Perspective, targetType: SkillTarget) {
 
 function buildSkillEffects(skill, perspective: Perspective) {
 	return skill.effects.map(ef => ({
+		// @ts-ignore [攻略網] const enum 沒有這個型別，實際執行沒問題
 		type: SkillType.hasOwnProperty(ef.type) && isTarget(perspective, ef.target) ? ef.type : SkillType.Noop,
 		baseDuration: skill.baseDuration / 10000,
 		modifier: ef.modifier / 10000

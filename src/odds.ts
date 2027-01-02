@@ -1,7 +1,7 @@
 // 技能配置推薦的試算：一組技能「期望」快幾身。和 core.ts 的身距表不同，表上假設條件都成立，這裡把不會發動的機會也算進去：
 // 每次抽一個常跑的名次、發動位置，再照機率決定這招有沒有發動（智力發動率、閘位、人氣、要先發動幾個技能），整套疊在一起跑，100 次的平均就是期望值。
 // 對手擋路、被超越這類量不到機率的，照樣假設成立。在 Worker 裡跑，打包成一段文字（UMA.odds），由 planner.ts 用 Blob 開啟。
-import { Bench, spread, Style, STYLES, SKILLS, PREPARED } from './core';
+import { Bench, spread, shuffler, lateAccel, contestRate, Style, STYLES, SKILLS, PREPARED } from './core';
 import { GameHpPolicy, NoopHpPolicy } from '../engine/HpPolicy';
 import { RaceSolver } from '../engine/RaceSolver';
 import { getParser } from '../engine/ConditionParser';
@@ -31,9 +31,9 @@ const keyOf = (text: string): Key | null => {
 /** 體力。和 tools/stamina.mjs 一樣偏保守：下坡省體力不算，中盤搶位、逃馬搶領頭的額外消耗算進去 */
 class Tank extends GameHpPolicy {
 	t = 0; share = 1; healed = false; drain: number; spot: number;
-	constructor(course: any, private nige: boolean, guts: number) {
-		super(course, 1, MID as any); const D = course.distance, k = D < 1801 ? 0.3 : D < 2101 ? 0.5 : D < 2201 ? 0.8 : D < 2401 ? 1 : D < 2601 ? 1.1 : 1.2;
-		this.drain = 20 * (k * (nige ? 1.2 : 1) + 0.5) / 3; this.spot = 150 / 18 + Math.sqrt(700 * guts) * 0.012;
+	constructor(course: any, ground: number, private nige: boolean, guts: number) {
+		super(course, ground, MID as any);
+		this.drain = 20 * (contestRate(course.distance) * (nige ? 1.2 : 1) + 0.5) / 3; this.spot = 150 / 18 + Math.sqrt(700 * guts) * 0.012;
 	}
 	tick(s: any, dt: number) {
 		this.t += dt; const sec = s.pos / this.distance * 24;
@@ -66,9 +66,9 @@ function need(id: string): [number, number, number] | null {
 }
 
 export function judge(job: Setup, N = DRAWS) {
-	const { apt, ...stat } = job.build, B = new Bench(job.course, job.style as Style, stat), D = B.course.distance, unique = new Set(job.own);
+	const { apt, ...stat } = job.build, B = new Bench(job.course, job.style as Style, stat, job.ground), D = B.course.distance, unique = new Set(job.own);
 	// Bench 固定用適性 A，這裡換成玩家選的；前面的領跑馬用同一組能力
-	B.base = buildBaseStats({ ...stat, strategy: STYLES[job.style as Style], surfaceAptitude: apt[0], distanceAptitude: apt[1], strategyAptitude: apt[2] }, 2); B.horse = buildAdjustedStats(B.base, B.course, 1);
+	B.base = buildBaseStats({ ...stat, strategy: STYLES[job.style as Style], surfaceAptitude: apt[0], distanceAptitude: apt[1], strategyAptitude: apt[2] }, 2); B.horse = buildAdjustedStats(B.base, B.course, job.ground);
 	if (B.pacer) B.pacer = { ...B.horse, strategy: STYLES.nige };
 	B.spurt = B.run([]).spurt;
 	/** 發動率 100 − 9000 ÷ 智力（%），固有一定發動 */
@@ -81,10 +81,7 @@ export function judge(job: Setup, N = DRAWS) {
 	const ready = (id: string): Ready => {
 		const old = made.get(id); if (old) return old;
 		// 發動位置和有沒有發動各打散一次，順序固定，比較時只差在多帶哪一招
-		let h = [...id].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
-		const rnd = () => (h = Math.imul(h ^ h >>> 15, 2246822519) + 0x9e3779b9 >>> 0) / 2 ** 32;
-		const mix = () => { const o = Array.from({ length: N }, (_, i) => i); for (let i = N - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; };
-		const order = mix(), draw = mix(), p = luck(id, job.runners, stat.wisdom) * (unique.has(id) ? 1 : WISE), rank = job.rank[id];
+		const mix = shuffler(id, N), order = mix(), draw = mix(), p = luck(id, job.runners, stat.wisdom) * (unique.has(id) ? 1 : WISE), rank = job.rank[id];
 		// 一段一段建，才知道哪一段有前提；有前提的那段不成立時，改用沒有前提的那幾段（和遊戲一樣往下找）
 		const S = SKILLS[id], all = S.alternatives, build = (use: any[]): Part[] => {
 			const keys = new Map<any, Key | null>(use.map(a => [a, keyOf((S.raw[all.indexOf(a)] as string[]).join('&'))])), out: Part[] = [];
@@ -114,7 +111,7 @@ export function judge(job: Setup, N = DRAWS) {
 	const run = (skills: any[]) => {
 		// 引擎每一步都會掃過所有還沒發動的技能，所以快到位置時才交給它（會隨機啟動其他金技的例外，它要看得到全部）
 		const wait = skills.some(x => x.effects.some((e: any) => e.type == 37)) ? [] : skills.filter(x => x.trigger.start > 4).sort((x, y) => y.trigger.start - x.trigger.start), later = new Set(wait);
-		const tank = new Tank(B.course, nige, stat.guts), s = new RaceSolver({ pacer: B.pacer && shadow() as any, horse: B.horse, course: B.course, hp: tank, skills: skills.filter(x => !later.has(x)), rng: MID as any, wisCoef: B.coef }), top = s.lastSpurtSpeed;
+		const tank = new Tank(B.course, job.ground, nige, stat.guts), s = new RaceSolver({ pacer: B.pacer && shadow() as any, horse: B.horse, course: B.course, hp: tank, skills: skills.filter(x => !later.has(x)), rng: MID as any, wisCoef: B.coef }), top = s.lastSpurtSpeed;
 		if (rich) tank.hp = tank.maxHp = 1e9;
 		let prev = 0, dt = TICK, line = -1, duel = 0;
 		while (s.pos < D) {
@@ -173,11 +170,7 @@ export function judge(job: Setup, N = DRAWS) {
 	/** 要先發動幾個技能的那幾招，各有哪些技能能幫忙湊數 */
 	const needs = (ids: string[]): Needs => Object.fromEntries(ids.flatMap(id => { const q = ready(id).need; if (!q && ready(id).plain) { const h = Math.max(0, ...ready(id).list.map(x => x.key ? Math.max(x.key.heal, +x.key.now) : 0)), from = ids.filter(y => y != id && isHeal(y)); return h && from.length ? [[id, { n: h - 1, from }]] : []; } return q ? [[id, { n: q[2], from: ids.filter(y => { const o = ready(y), r = o.list[0]?.r; return y != id && !o.need && r && r.length && r.every(z => z.start >= q[0] * D - 1 && z.start < q[1] * D) && o.fires.filter(Boolean).length > N / 2; }) }]] : []; }));
 	/** 終盤（跑完 2/3 以後）的加速度：照這條賽道的發動位置看，過半的機會會接進終盤（效果至少四分之一在終盤）才算，例如中盤尾段下坡發動、延續到終盤的；整段在序盤、中盤的不算 */
-	const late = (ids: string[]) => Object.fromEntries(ids.map(id => [id, Math.max(0, ...ready(id).list.map(({ x, r }) => {
-		const a = x.effects.filter((e: any) => e.type == 31 && e.modifier > 0); if (!a.length) return 0;
-		const run = Math.max(...a.map((e: any) => e.baseDuration)) * D / 1000 * 20;
-		return r.filter(p => p.start + run * 0.75 >= D * 2 / 3).length * 2 >= r.length ? Math.round(a.reduce((v: number, e: any) => v + e.modifier, 0) * 1000) / 1000 : 0;
-	}))] as const).filter(x => x[1]));
+	const late = (ids: string[]) => Object.fromEntries(ids.map(id => [id, lateAccel(ready(id).list, D)] as const).filter(x => x[1]));
 	return { gain, needs, stamina, late, bare: time0 };
 }
 

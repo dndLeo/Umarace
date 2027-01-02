@@ -10,15 +10,15 @@ import type { CardPick } from './events';
 import { fits, rankRange, runners } from './fits';
 import { island, SLOTS } from './island';
 import { onsen, SPRING } from './onsen';
-import { PLAN, SCENARIO } from './deck';
+import { PLAN, SCENARIO, isoDay } from './deck';
 import { titleOf } from './title';
 
 const NAME: {[k: string]: [string, string]} = { nige: ['逃', '領頭'], senkou: ['先', '前列'], sasi: ['差', '居中'], oikomi: ['追', '後追'] };
 const SHORT = { cm: 'CM', loh: 'LoH' };
 const plainText = (s: string) => s.replace(/<[^>]+>/g, '');
-/** 支援卡縮圖；名字就在旁邊，所以不用替代文字 */
 /** 這張表放在每隻馬的區域，不放頁尾 */
 const STAMINA = '耐力要多少';
+/** 支援卡縮圖；名字就在旁邊，所以不用替代文字 */
 const cardImg = (c: number) => icons[c] ? `<img class="card" src="${icons[c]}" alt="" width="56" height="56" loading="lazy">` : '';
 const TYPES = ['速', '耐', '力', '根', '智', '友人', '團隊'], TYPE_NAME = ['速度', '耐力', '力量', '意志', '智力', '友人', '團隊'];
 /** 一副卡排成一列：大圖、左下角類型、名字在下面。new＝這隻馬換上的卡 */
@@ -141,7 +141,7 @@ export function guideView(root: HTMLElement) {
 	const sixOf = (id: string, list: CardPick[]) => cardRow(list.filter(x => x[1] != '替換').map(([c]) => [c, decks[id].cards[c][0], decks[id].cards[c][1]] as const));
 	// 支援卡清單：只寫固定有的金技和二選一要選哪個；沒得選的不列，種馬的替換卡和還沒上線的例外
 	const cardList = (e: Event, list: CardRow[]) => {
-		const start = e.est.replace(/\/(\d)(?!\d)/g, '/0$1').replace(/\//g, '-'), rows = list.map(([c, use, name, type, rare, green, say, date, est]) => {
+		const start = isoDay(e.est), rows = list.map(([c, use, name, type, rare, green, say, date, est]) => {
 			const lines = say.map(t => `<p>${t}</p>`);
 			if (date > start) lines.push(`<p class="sub"><b class="soon">台服${est ? '預估' : ''} ${date} 才上線</b></p>`);
 			return lines.length ? `<li class="pic">${cardImg(c)}<div><div class="ch"><b class="use u${['必備', '優先', '自由', '替換', '換上'].indexOf(use)}">${use}</b><strong>${name}</strong><span>${type}・${rare}</span>${green ? `<b class="green${green > 1 ? '' : ' one'}">綠技 ${green}</b>` : ''}</div>${lines.join('')}</div></li>` : '';

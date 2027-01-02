@@ -68,7 +68,6 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:8px 0}dt{colo
 .use{min-width:36px;text-align:center;border-radius:4px;padding:0 5px;font-size:13px;background:var(--line)}.u0{background:var(--on);color:var(--on-ink)}.u1,.u4{background:var(--co)}.guide .need th,.guide .need td{width:25%;text-align:left}.guide .need td{font-size:15px;padding:6px 0}.u3{background:none;box-shadow:inset 0 0 0 1px var(--line)}.soon{color:var(--on)}
 .guide table.info thead th,.guide table.info thead th:first-child,.guide table.info thead th:nth-child(2){width:auto}.guide table.info td,.guide table.info tbody th{padding:6px 4px;text-align:left;font-size:14px;line-height:1.4;vertical-align:top}.guide table.info thead th{text-align:left;padding-left:4px}
 .green{border-radius:4px;padding:0 6px;font-size:13px;background:#23804a;color:#fff}.green.one{background:none;color:var(--on);box-shadow:inset 0 0 0 1px var(--on)}
-.guide .grp th{padding:8px 4px 3px;font-size:13px;font-weight:700;color:var(--on)}
 .top{font-style:normal;font-size:12px;font-weight:600;margin-left:6px;padding:0 5px;border-radius:4px;background:var(--co)}
 .faces{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .faces button{width:84px;padding:6px 2px;border:2px solid transparent;border-radius:10px;font-size:12px;line-height:1.3;color:var(--sub)}.faces button[aria-pressed=true]{border-color:var(--on);background:var(--card);color:var(--ink);font-weight:700}

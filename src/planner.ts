@@ -185,7 +185,7 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 		const sc = scen(), evos = [...new Set(Object.values(h.evo))].map(o => [String(o), pinks(String(o)).sort((a, b) => val(b) - val(a))] as [string, string[]]).filter(x => x[1].length), sevo = (sc?.evo ?? []).filter(x => !why(x[0])).map(x => [x[0], x[1]] as [string, string]);
 		const own = why(h.own) ? [] : [h.own], ids = [...new Set([...own, ...list.flatMap(w => w.t.map(t => t.id)), ...evos.flatMap(x => x[1]), ...sevo.map(x => x[0])])].filter(i => !why(i)), [a, b] = seats(e, S.style), seat = Array.from({ length: b - a + 1 }, (_, i) => a + i);
 		const rank = Object.fromEntries(ids.map(i => [i, table[i] ? seat.filter(p => passes(table[i], e, p)) : seat] as const).filter(x => x[1].length < seat.length));
-		const build = { ...Object.fromEntries(STAT.map(([k]) => [k, statOf(k)])), apt: S.apt } as Build, job: Job = { course: e.course, style: S.style, build, runners: runners(e), own, seat, rank, list: list.map(({ t, floor }) => ({ t, floor })), live: ids, evos, sevo, accel: { of: {}, own: 0, ...want(), mine: list.flatMap((w, i) => w.line.kind == 'own' ? [i] : []) }, smax: sc?.max ?? 0, budget: +S.pt };
+		const build = { ...Object.fromEntries(STAT.map(([k]) => [k, statOf(k)])), apt: S.apt } as Build, job: Job = { course: e.course, ground: e.ground || 1, style: S.style, build, runners: runners(e), own, seat, rank, list: list.map(({ t, floor }) => ({ t, floor })), live: ids, evos, sevo, accel: { of: {}, own: 0, ...want(), mine: list.flatMap((w, i) => w.line.kind == 'own' ? [i] : []) }, smax: sc?.max ?? 0, budget: +S.pt };
 		return { job, list, idle };
 	}
 	async function go() {

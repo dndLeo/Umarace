@@ -14,10 +14,12 @@ export interface HorseParameters {
 	readonly surfaceAptitude: Aptitude
 	readonly strategyAptitude: Aptitude
 	readonly rawStamina: number
+	readonly chargePower: number  // [攻略網] 腳程十足看的力量
 }
 
 export namespace StrategyHelpers {
 	export function assertIsStrategy(strategy: number): asserts strategy is Strategy {
+		// @ts-ignore [攻略網] const enum 沒有這個型別，實際執行沒問題
 		assert(Strategy.hasOwnProperty(strategy));
 	}
 

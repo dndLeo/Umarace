@@ -105,12 +105,13 @@ const parser = getParser(conditionsWithActivateCountsAsRandom);
 
 export class Bench {
 	memo = new Map<string, Row>(); pacer: any = null; course: any; base: any; horse: any; params: any; whole: RegionList; time0: number; spurt: number; coef: number;
-	constructor(courseId: number, style: Style, stats = STATS) {
+	/** ground：1 良～4 極差；身距表固定用良 */
+	constructor(courseId: number, style: Style, stats = STATS, ground = 1) {
 		this.course = CourseHelpers.getCourse(courseId);
 		this.coef = wisCoef(stats.wisdom);
 		this.params = { mood: 2, groundCondition: 1, weather: 1, season: 1, time: 2, grade: 100, popularity: 1 };
 		this.base = buildBaseStats({ ...stats, strategy: STYLES[style], distanceAptitude: 'A', surfaceAptitude: 'A', strategyAptitude: 'A' }, 2);
-		this.horse = buildAdjustedStats(this.base, this.course, 1);
+		this.horse = buildAdjustedStats(this.base, this.course, ground);
 		// 非逃馬前段會配合領跑馬調整位置（位置保持），所以要有一匹同五圍的逃馬在前面
 		if (style != 'nige' && style != 'oonige') this.pacer = { ...this.horse, strategy: Strategy.Nige };
 		this.whole = new RegionList();
@@ -162,3 +163,18 @@ export class Bench {
 		return row;
 	}
 }
+
+/** 固定順序的洗牌：同一招（id）每次打散的結果都一樣，比較時只差在多帶哪一招。每呼叫一次給一種 0～n-1 的排列 */
+export function shuffler(id: string, n: number) {
+	let h = [...id].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+	const rnd = () => (h = Math.imul(h ^ h >>> 15, 2246822519) + 0x9e3779b9 >>> 0) / 2 ** 32;
+	return () => { const o = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; };
+}
+/** 一招的終盤（跑完 2/3 以後）加速度：過半的發動位置、效果至少四分之一在終盤才算；整段在序盤、中盤的不算。D＝距離 */
+export const lateAccel = (list: { x: any, r: any[] }[], D: number) => Math.max(0, ...list.map(({ x, r }) => {
+	const a = x.effects.filter((e: any) => e.type == 31 && e.modifier > 0); if (!a.length) return 0;
+	const run = Math.max(...a.map((e: any) => e.baseDuration)) * D / 1000 * 20;
+	return r.filter(p => p.start + run * 0.75 >= D * 2 / 3).length * 2 >= r.length ? Math.round(a.reduce((v: number, e: any) => v + e.modifier, 0) * 1000) / 1000 : 0;
+}));
+/** 中盤搶位扣體力的距離係數 */
+export const contestRate = (D: number) => D < 1801 ? 0.3 : D < 2101 ? 0.5 : D < 2201 ? 0.8 : D < 2401 ? 1 : D < 2601 ? 1.1 : 1.2;

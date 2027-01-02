@@ -196,6 +196,12 @@ interface ActiveSkill {
 
 function noop(x: unknown) {}
 
+// [攻略網] 腳程十足的係數，出自 Race Mechanics 公式整理，和 umasim 相同
+const ChargePower = {
+	Strategy: [[], [0, 1.0, 0.7, 0.75, 0.7, 1.0], [0, 1.0, 0.8, 0.7, 0.75, 1.0], [0, 1.0, 0.9, 0.875, 0.86, 1.0], [0, 1.0, 0.9, 1.0, 0.9, 1.0]],  // 短、哩、中、長 × 逃、先、差、追、大逃
+	Time: [0, 0.45, 1.0, 0.875, 0.8]
+};
+
 export class RaceSolver {
 	accumulatetime: Timer
 	pos: number
@@ -572,7 +578,7 @@ export class RaceSolver {
 		if (this.hillIdx != -1 && this.slopePer < 0) {
 			// [攻略網] 原本每秒擲骰進入(智力×0.04%)/離開(20%)下坡模式；改成乘上長期處於該模式的機率，讓結果固定
 			const enter = this.horse.wisdom * 0.0004;
-			this.targetSpeed += (0.3 + this.slopePer / 100000.0) * enter / (enter + 0.2);
+			this.targetSpeed += (0.3 - this.slopePer / 100000.0) * enter / (enter + 0.2);
 		} else if (this.hillIdx != -1 && this.slopePer > 0) {
 			// recalculating this every frame is actually measurably faster than calculating the penalty for each slope ahead of time, somehow
 			this.targetSpeed -= this.slopePer / 10000.0 * 200.0 / this.horse.power;
@@ -634,7 +640,16 @@ export class RaceSolver {
 		if (this.pos >= this.nextPhaseTransition && this.phase < 2) {
 			++this.phase;
 			this.nextPhaseTransition = CourseHelpers.phaseStart(this.course.distance, this.phase + 1 as Phase);
+			if (this.phase == 2) this.releasePower();
 		}
+	}
+
+	/** [攻略網] 腳程十足（脚色十分）：力量超過 1200，進終盤時自動加速。前半累積的量當成一般狀況，持續約 3 秒 × 距離係數；不算搶領頭、焦躁的扣減 */
+	releasePower() {
+		if (this.horse.chargePower <= 1200) return;
+		const modifier = Math.sqrt((this.horse.chargePower - 1200) * 130) * 0.001 * ChargePower.Strategy[this.course.distanceType][this.horse.strategy];
+		this.modifiers.accel.add(modifier);
+		this.activeAccelSkills.push({skillId: 'asitame', perspective: Perspective.Self, durationTimer: this.getNewTimer(-3.0 * ChargePower.Time[this.course.distanceType]), modifier});
 	}
 
 	processSkillActivations() {
@@ -706,6 +721,7 @@ export class RaceSolver {
 				break;
 			case SkillType.PowerUp:
 				this.horse.power = Math.max(this.horse.power + ef.modifier, 1);
+				this.horse.chargePower += ef.modifier;
 				break;
 			case SkillType.GutsUp:
 				this.horse.guts = Math.max(this.horse.guts + ef.modifier, 1);

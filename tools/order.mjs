@@ -4,20 +4,18 @@
 // 用法：node tools/order.mjs [場次..]   不給場次就全部重算。改了攻略的 deck、stud、inherit、chars，或重算過 data/results 之後要重跑（打包會提醒）
 // 順便替每個角色調整卡組：只換同類型、賽前一年內上線的 SSR，最多兩張，整套要多 0.3 身以上才換；回復金技、開跑搶位的技能、綠技、必拿技能不能變少，新卡限定別種腳質、用不到的技能不能比原本的卡多，也不能帶她本人的卡（要換掉本人的卡時，攻略寫的替換卡也列入）
 // 做法參考 Umalator（疊在已選技能上、扣掉已學白技、套提示折扣）和 umax-tools（組好後再試著替換）
-import { build } from 'esbuild'; import { spawn } from 'node:child_process'; import { createHash } from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os';
+import { build } from 'esbuild'; import { spawn } from 'node:child_process'; import { createHash } from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os'; import { statsOf, codeOf } from './fresh.mjs';
 const FILE = 'data/order.json', bin = 'node_modules/.cache/order.mjs', N = 40, [mode, ...rest] = process.argv.slice(2);
-/** 智力以外照攻略目標；和 stamina.mjs 的預設相同 */
-const STAT = { speed: 1850, stamina: 1400, power: 1700, guts: 1600, wisdom: 1300 };
 export const sign = (job, code) => createHash('sha1').update(JSON.stringify(job) + code).digest('hex').slice(0, 10);
 
 /** 這招要先發動哪幾招才有完整效果，例如愛如往昔的固有加速要先有「衝動」 */
 const needOf = s => [...new Set([...JSON.stringify(s.raw ?? s.alternatives).matchAll(/is_used_skill_id==(\d+)/g)].map(x => x[1]))];
 /** 要算的工作：每場、每腳質、每個推薦角色一份；沒有推薦角色的腳質算一份不含固有的 */
 export function jobs(m, events, rowsOf) {
-  const { lineup, wares, seats, passes, PLAN, OFF, skills, cards } = m, YEAR = 365 * 864e5, code = ['src/core.ts', 'tools/order.mjs'].map(f => fs.readFileSync(f, 'utf8').replaceAll('\r', '')).join(''), out = [];
+  const { lineup, wares, seats, passes, PLAN, OFF, skills, cards } = m, YEAR = 365 * 864e5, code = codeOf('tools/order.mjs'), out = [];
   const find = (name, cat) => Object.keys(m.table).find(i => m.table[i].name == name && m.table[i].cat == cat);
   for (const e of events) for (const [st, q] of Object.entries(e.plan?.styles ?? {})) if (q.deck) {
-    const r = rowsOf(e)[st], start = Date.parse(e.est.replaceAll('/', '-').replace(/-(\d)(?!\d)/g, '-0$1')), fresh = Object.keys(cards).map(Number).filter(c => { const t = Date.parse(cards[c].date); return cards[c].rare == 3 && !['friend', 'group'].includes(cards[c].type) && t < start && t >= start - YEAR; }), row = id => r[id] && { b: r[id][0], lo: r[id][1] ?? r[id][0], hi: r[id][2] ?? r[id][0] }, base = lineup(e, st, cards, m.table, row), price = l => wares(l, m.table).map(w => ({ ...w, b: row(w.t.at(-1).id).b })), full = price(base);
+    const r = rowsOf(e)[st], start = Date.parse(m.isoDay(e.est)), fresh = Object.keys(cards).map(Number).filter(c => { const t = Date.parse(cards[c].date); return cards[c].rare == 3 && !['friend', 'group'].includes(cards[c].type) && t < start && t >= start - YEAR; }), row = id => r[id] && { b: r[id][0], lo: r[id][1] ?? r[id][0], hi: r[id][2] ?? r[id][0] }, base = lineup(e, st, cards, m.table, row), price = l => wares(l, m.table).map(w => ({ ...w, b: row(w.t.at(-1).id).b })), full = price(base);
     const who = e.plan.chars.filter(c => c.style == st);
     for (const c of who.length ? who : [{ name: '', look: '' }]) {
       // 繼承固有：六個（父母 2＋祖父母 4）。攻略排最前面的兩個當父母，其餘照「身距 × 常跑名次會發動的比例」取四個；自己的固有不能繼承
@@ -41,7 +39,7 @@ export function jobs(m, events, rowsOf) {
       }, list = trim(full);
       // 名次條件：[會發動的名次]，沒有條件的不列
       const [a, b] = seats(e, st), seat = Array.from({ length: b - a + 1 }, (_, i) => a + i), all = [...own, ...evos.flatMap(x => [x[0], ...x[1]]), ...sevo.map(x => x[0]), ...inherit, ...list.flatMap(w => w.t.map(t => t.id))], ranks = ids => Object.fromEntries(ids.filter(i => m.table[i]).map(i => [i, seat.filter(p => passes(m.table[i], e, p))]).filter(x => x[1].length < seat.length)), rank = ranks(all);
-      const job = { key: `${e.id}${st}`, name: c.name, look: c.look, course: e.course, st, own, ...(opens.size ? { opens: [...opens] } : {}), evos, hold: evos.map(x => x[0]).filter(o => row(o)?.b > 0), sevo, smax: scen?.max ?? 0, inherit, seat, rank, budget: (scen?.have ?? PLAN.have) - PLAN.fixed + Math.round(PLAN.uniq * 200 * PLAN.factor), list, war: base.war, keep: q.deck.filter(x => x[1] == '必備').map(x => x[0]), subs: q.deck.filter(x => x[1] == '替換').map(x => x[0]) };
+      const job = { key: `${e.id}${st}`, name: c.name, look: c.look, course: e.course, ground: e.ground || 1, /** 能力值照攻略目標；耐力目標要等卡組定了才算得出來，固定 1400 */ stat: { ...statsOf(e, st), stamina: 1400 }, st, own, ...(opens.size ? { opens: [...opens] } : {}), evos, hold: evos.map(x => x[0]).filter(o => row(o)?.b > 0), sevo, smax: scen?.max ?? 0, inherit, seat, rank, budget: (scen?.have ?? PLAN.have) - PLAN.fixed + Math.round(PLAN.uniq * 200 * PLAN.factor), list, war: base.war, keep: q.deck.filter(x => x[1] == '必備').map(x => x[0]), subs: q.deck.filter(x => x[1] == '替換').map(x => x[0]) };
       out.push({
         ...job, sign: sign([job, all.map(i => skills[i].alternatives), q.must.map(x => x[0]), [...new Set([...fresh, ...base.war, ...job.subs])].map(c => [c, cards[c]])], code), fresh, base, ranks, have,
         fit: war => { const l = lineup(e, st, cards, m.table, row, war); return { l, list: trim(price(l)) }; },
@@ -68,13 +66,11 @@ const rows = e => JSON.parse(fs.readFileSync(`data/results/${e.course}.json`, 'u
 
 /** reuse＝沿用這份舊結果，只補終盤加速度（改了程式、但確定不影響這隻馬時用） */
 export function solve(m, job, reuse) {
-  const { Bench, spread, getParser, buildSkillData, conditionsWithActivateCountsAsRandom } = m, parser = getParser(conditionsWithActivateCountsAsRandom), B = new Bench(job.course, job.st, STAT), made = new Map();
+  const { Bench, spread, shuffler, lateAccel, getParser, buildSkillData, conditionsWithActivateCountsAsRandom } = m, parser = getParser(conditionsWithActivateCountsAsRandom), B = new Bench(job.course, job.st, job.stat, job.ground), made = new Map();
   // 每招的發動位置打散成 N 種，順序固定（同一招每次都一樣），比較時只差在多帶哪一招
   const ready = id => {
     if (made.has(id)) return made.get(id);
-    let h = [...id].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261); const rnd = () => (h = Math.imul(h ^ h >>> 15, 2246822519) + 0x9e3779b9 >>> 0) / 2 ** 32;
-    const order = Array.from({ length: N }, (_, i) => i); for (let i = N - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-    const S = m.skills[id], all = S.alternatives, need = needOf(S), build = use => { if (!use.length) return []; S.alternatives = m.PREPARED[id] ? use : use.map(a => ({ ...a, effects: a.effects.flatMap(f => f.type == 32 ? [1, 2, 3, 4, 5].map(type => ({ ...f, type })) : [f]) })); // 「衝動」本身是全能力提升，拆成五項
+    const order = shuffler(id, N)(), S = m.skills[id], all = S.alternatives, need = needOf(S), build = use => { if (!use.length) return []; S.alternatives = m.PREPARED[id] ? use : use.map(a => ({ ...a, effects: a.effects.flatMap(f => f.type == 32 ? [1, 2, 3, 4, 5].map(type => ({ ...f, type })) : [f]) })); // 「衝動」本身是全能力提升，拆成五項
        const l = buildSkillData(B.base, B.params, B.course, B.whole, parser, id, 1).filter(x => x.regions[0].start < 9999).map(x => ({ x, r: spread(x.samplePolicy, x.regions) })); S.alternatives = all; return l; };
     // plain＝該先發動的那招沒發動時剩下的效果（和遊戲一樣往下找沒有前提的那段）
     const list = build(all), plain = need.length ? build(all.filter((_, i) => !/is_used_skill_id/.test(S.raw[i].join('&')))) : list;
@@ -83,12 +79,7 @@ export function solve(m, job, reuse) {
   const memo = new Map(), at = k => job.seat[(k * 7 + 3) % N * job.seat.length / N | 0], rank = { ...job.rank }, on = (id, k) => !rank[id] || rank[id].includes(at(k));
   // 這一組技能裡，id 實際會有的效果
   const live = (id, has) => { const r = ready(id); return r.need.every(n => has.has(n) && ready(n).list.length) ? r.list : r.plain; };
-  // 終盤（跑完 2/3 以後）的加速度：過半的發動位置、效果至少四分之一在終盤才算（和 src/odds.ts 的 late 一樣）
-  const lateOf = (id, has) => Math.max(0, ...live(id, has).map(({ x, r }) => {
-    const a = x.effects.filter(e => e.type == 31 && e.modifier > 0), D = B.course.distance; if (!a.length) return 0;
-    const run = Math.max(...a.map(e => e.baseDuration)) * D / 1000 * 20;
-    return r.filter(p => p.start + run * 0.75 >= D * 2 / 3).length * 2 >= r.length ? Math.round(a.reduce((v, e) => v + e.modifier, 0) * 1000) / 1000 : 0;
-  }));
+  const lateOf = (id, has) => lateAccel(live(id, has), B.course.distance);
   // 每招在這條賽道的終盤加速度，打包排「推薦加速」用
   const lates = (W, has) => { const l = {}; for (const i of new Set([...job.own, ...job.evos.flatMap(x => x[1]), ...job.sevo.map(x => x[0]), ...W.flatMap(w => w.t.map(x => x.id))])) { const v = lateOf(i, has); if (v) l[i] = v; } return l; };
   // 買了會開啟別招的（沒買到的也標，方便玩家自己取捨）；只多全能力、那條賽道用不到的不算
@@ -189,7 +180,7 @@ if (process.argv[1]?.replaceAll('\\', '/').endsWith('tools/order.mjs')) {
     const m = await load(), [i, n, ...ev] = rest, list = jobs(m, m.EVENTS.filter(e => !ev.length || ev.includes(e.id)), rows);
     fs.writeFileSync(`node_modules/.cache/order-${i}.json`, JSON.stringify(list.filter((_, k) => k % n == i).map(j => [j.key, solve(m, j)])));
   } else {
-    await build({ stdin: { contents: `export { PREPARED, Bench, spread } from './src/core'; export * from './src/skillinfo'; export * from './src/deck'; export { seats, passes } from './src/fits'; export { getParser } from './engine/ConditionParser'; export { buildSkillData, conditionsWithActivateCountsAsRandom } from './engine/RaceSolverBuilder'; export { EVENTS } from './src/events'; export { default as skills } from './data/skills.json'; export { default as cards } from './data/cards.json'; export { default as chars } from './data/chars.json'; export { default as courses } from './data/courses.json';`, resolveDir: '.' }, bundle: true, format: 'esm', outfile: bin, logLevel: 'error' });
+    await build({ stdin: { contents: `export { PREPARED, Bench, spread, shuffler, lateAccel } from './src/core'; export * from './src/skillinfo'; export * from './src/deck'; export { seats, passes } from './src/fits'; export { getParser } from './engine/ConditionParser'; export { buildSkillData, conditionsWithActivateCountsAsRandom } from './engine/RaceSolverBuilder'; export { EVENTS } from './src/events'; export { default as skills } from './data/skills.json'; export { default as cards } from './data/cards.json'; export { default as chars } from './data/chars.json'; export { default as courses } from './data/courses.json';`, resolveDir: '.' }, bundle: true, format: 'esm', outfile: bin, logLevel: 'error' });
     const ev = [mode, ...rest].filter(Boolean), n = Math.max(1, Math.floor(os.cpus().length * 2 / 3)), t = Date.now();
     const codes = await Promise.all(Array.from({ length: n }, (_, i) => new Promise(r => spawn(process.execPath, ['tools/order.mjs', '--work', i, n, ...ev], { stdio: 'inherit' }).on('exit', r))));
     if (codes.some(c => c)) { console.error('有程序失敗', codes); process.exit(1); }

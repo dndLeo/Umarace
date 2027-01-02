@@ -26,16 +26,9 @@ export namespace CourseHelpers {
 		assert(phase == 0 || phase == 1 || phase == 2 || phase == 3);
 	}
 
-	export function assertIsSurface(surface: number): asserts surface is Surface {
-		assert(Surface.hasOwnProperty(surface));
-	}
-
 	export function assertIsDistanceType(distanceType: number): asserts distanceType is DistanceType {
+		// @ts-ignore [攻略網] const enum 沒有這個型別，實際執行沒問題
 		assert(DistanceType.hasOwnProperty(distanceType));
-	}
-
-	export function assertIsOrientation(orientation: number): asserts orientation is Orientation {
-		assert(Orientation.hasOwnProperty(orientation));
 	}
 
 	export function isSortedByStart(arr: readonly {readonly start: number}[]) {

@@ -29,11 +29,6 @@ export interface Operator {
 	apply(regions: RegionList, course: CourseData, horse: HorseParameters, extra: RaceParameters): [RegionList, DynamicCondition]
 }
 
-export interface CmpOperator extends Operator {
-	condition: Condition
-	argument: number
-}
-
 export class EqOperator {
 	samplePolicy: ActivationSamplePolicy
 
@@ -237,15 +232,9 @@ export const logNormalRandom = distributionRandomFactory(LogNormalRandomPolicy);
 export const erlangRandom = distributionRandomFactory(ErlangRandomPolicy);
 export const uniformRandom = distributionRandomFactory(UniformRandomPolicy);
 
-export function noopLogNormalRandom(mu: number, sigma: number) {
-	return logNormalRandom(mu, sigma, noopAll);
-}
-
 export function noopErlangRandom(k: number, lambda: number) {
 	return erlangRandom(k, lambda, noopAll);
 }
-
-export const noopUniformRandom = uniformRandom(noopAll);
 
 function noopSectionRandom(start: number, end: number) {
 	function sectionRandom(regions: RegionList, _0: number, course: CourseData, _1: HorseParameters, extra: RaceParameters) {

@@ -20,22 +20,28 @@
 
 超過 2100m 的賽道含持久力對決（スタミナ勝負）：耐力算上幹勁和綠技超過 1200，終盤跑到最高速後再提速（`engine/RaceSolver.ts` 的 `updateSyoubu`，距離倍率用 2024/10/29 改版後的值）。
 
+腳程十足（脚色十分）也算：力量超過 1200，進終盤時自動加速約 3 秒 × 距離係數（`engine/RaceSolver.ts` 的 `releasePower`，公式出自 Race Mechanics 公式整理，和 umasim 相同；前半累積的量當成一般狀況）。下坡加速用長期平均的機率計。
+
 身距表是單獨帶一招的效果；疊加後的只在攻略的「技能點的順序」算。
-沒算：回復技、耐力技能、腳程十足、先頭爭奪、發動率、依數量變動的效果值。
+沒算：回復技、耐力技能、先頭爭奪、領先確保、發動率、依數量變動的效果值。
 
 「技能配置推薦」頁的組合由玩家決定，沒辦法預先算，按下確認才在瀏覽器裡試算（`src/solver.ts` 決定比較哪幾套，`src/odds.ts` 在 Worker 裡跑分）。它挑的是**期望身距**最高的買法：每次照機率決定技能有沒有發動（智力發動率、常跑名次、閘位、人氣、要先發動幾個技能），整套一起跑 100 次取平均。五圍和適性由玩家填，體力照實扣（`src/odds.ts` 的 `Tank`，和 `tools/stamina.mjs` 一樣不算下坡省體力），所以回復技也有馬身；終盤加速度湊到攻略的建議量（`accel`）後只點速度，速度都點完還有剩才再點加速。
 
 ## 指令
 - `npm install` 後 `npm run build`：重新打包（只改畫面時用這個就好）
+- `npm test`：公式的小檢查（下坡、腳程十足、名次條件、場地、智力加成、攻略的耐力數字有沒有對上），幾秒鐘。改了引擎或公式後跑
+- `npm run typecheck`：型別檢查
 - `npm run precompute`：重算全部賽道，存到 `data/results/`。改了技能資料、五圍或引擎後要先跑這個再打包。只重算部分：`ONLY=10807,10606`（賽道）或 `CAT=inherit`（類別）
 - `node tools/check.mjs <賽道ID> [參考值.json]`：列出各跑法結果，可與參考站數字比對
 - `node tools/sweep.mjs <第幾份> <共幾份>`：全 138 條賽道健檢（開 6 份平行跑約 1.5 分鐘）
 - `node tools/deck.mjs loh13 senkou`：列出每張支援卡在這場給哪些有用的技能（事件二選一只算一邊）
-- `node tools/order.mjs [場次..]`：算每個推薦角色的技能要照什麼順序點，存到 `data/order.json`（三場約 2 分鐘）。只有角色固有免費先放；自帶技能、繼承固有、卡片和因子一起競爭 PT，金技算進化後的效果（劇本金技最多兩個），逐招選「現在加上去，每 PT 多最多身」的，最後試著替換。同時替每個角色調整卡組（只換同類型的卡，最多兩張）。改了卡組、角色、繼承或身距後要重跑，打包會提醒
+- `node tools/order.mjs [場次..]`：算每個推薦角色的技能要照什麼順序點，存到 `data/order.json`（三場約 2 分鐘）。只有角色固有免費先放；自帶技能、繼承固有、卡片和因子一起競爭 PT，金技算進化後的效果（劇本金技最多兩個），逐招選「現在加上去，每 PT 多最多身」的，最後試著替換。能力值和場地照那一場的攻略。同時替每個角色調整卡組（只換同類型的卡，最多兩張）。改了卡組、角色、繼承或身距後要重跑，打包會提醒
 - `python -X utf8 tools/roster.py`、`python -X utf8 tools/thumbs.py <資源索引.db> <遊戲的 dat 資料夾>`：更新「技能配置推薦」頁的角色清單（`data/roster.json`）和小圖（`data/thumbs/`），有新角色、新卡時跑
 - `python -X utf8 tools/icons.py <資源索引.db> <遊戲 dat 資料夾>`：從台服遊戲檔取出角色頭像、支援卡縮圖，存到 `data/icons/`。新增角色或換卡後先打包、跑這個、再打包；少圖時打包會提醒
 - `node tools/pt.mjs`：模擬整場育成（無人島、溫泉鄉、Dreams、特雷森軒、駿大祭），算每隻推薦角色用自己的卡組（滿凸）期望拿到多少總 PT，存到 `data/pt.json`（約 2 分鐘，`ONLY=無人島` 只算一個劇本）。前提是每次評價會都大好評、每回合選 PT 最多的行動。公式與數值參照 [mee1080/umasim](https://github.com/mee1080/umasim) 和 [BWIKI 無人島劇本](https://wiki.biligame.com/umamusume/%E6%97%A0%E4%BA%BA%E5%B2%9B%E5%89%A7%E6%9C%AC%E7%AE%80%E4%BB%8B)，程式自行重寫。
-- `node tools/stamina.mjs <場次>`：試算每隻馬要多少耐力、一個白回和金回抵多少。會超過劇本上限時加環境變數 `CAP=1800`，改印「練到上限還要幾個金回」
+- `node tools/stamina.mjs <場次>`：試算每隻馬要多少耐力、一個白回和金回抵多少，能力值和場地讀攻略的。加 `WRITE=1` 直接寫進攻略檔（耐力目標、耐力表、換過卡的馬的 `need`），加 `BRIEF=1` 只算這些。超過劇本上限（`src/deck.ts` 的 `SCENARIO`）時自動寫成「上限＋還要幾個金回」
+- `node tools/accel.mjs <場次>`：加速合計快幾馬身，加 `WRITE=1` 寫進攻略的 `accels`
+- `data/fresh.json` 記著身距、耐力、加速表是用哪一版程式和資料算的（`tools/fresh.mjs`），過期時打包會提醒要跑什麼
 - `node tools/green.mjs cm40 senkou`：列出這場會發動的綠技最多的支援卡
 - `python tools/gametora.py fetch`，再跑 `cards`、`evo`、`chars`：更新支援卡（含滿凸數值）、進化條件、角色自帶技能、固有是哪匹馬的
 - `python -X utf8 tools/build-data.py <uma-skill-tools> <uma-tools>`：遊戲更新後重產 `data/skills.json`、`courses.json`，要先 `fetch`。台服公告已改、GameTora 還沒跟上的寫在檔案裡的 `TW_*`，跟上後可刪。繼承固有取自 GameTora 技能的 `gene_version`；賽道以台服版（`history/pre_santa_anita`）為準，台服沒有的標 `jpOnly`
@@ -50,6 +56,6 @@
 
 ## 新增或更新賽事
 - 場次清單在 `src/events/index.ts`，格式在 `src/events/types.ts`，攻略內容在 `src/events/{場次}.ts`。沒有攻略檔的場次會依賽道形狀和試算自動列技能，並標示尚未人工整理。
-- 已有完整攻略：CM40、CM41、LoH13。支援卡、PT、種馬卡、耐力試算目前只有 CM40 有。
+- 已有完整攻略（含支援卡、PT、種馬卡、耐力試算）：CM40～CM52、LoH13～LoH18。
 - 台服日期預設是 GameTora 預估；遊戲公告的正式日程寫在 `data/schedule.json`，有寫就以它為準。結束日的隔天 0 點（台灣時間）起，那一場會從場次選單移除，攻略檔和試算資料都保留。
 - GitHub 每天換日後跑 `.github/workflows/schedule.yml`：`tools/schedule.mjs` 到台服官網找正式日期，有新的就由 `tools/notify.mjs` 開分支和 issue，合併後才上線。官網讀不到時工作會失敗，網站照舊。

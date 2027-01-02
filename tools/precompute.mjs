@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
+import { resultSign, save } from './fresh.mjs';
 const out = 'node_modules/.cache/precompute.mjs', dir = 'data/results';
 if (process.argv[2] == null) {
   fs.mkdirSync(dir, { recursive: true });
@@ -14,6 +15,8 @@ if (process.argv[2] == null) {
   const n = Math.max(1, Math.floor(os.cpus().length * 2 / 3)), t = Date.now();
   const codes = await Promise.all(Array.from({ length: n }, (_, i) => new Promise(r => spawn(process.execPath, ['tools/precompute.mjs', i, n], { stdio: 'inherit' }).on('exit', r))));
   if (codes.some(c => c)) { console.error('有程序失敗', codes); process.exit(1); }
+  // 記下用哪一版程式和資料算的，打包時比對。CAT、IDS 只補部分技能，當成其他技能都沒有過期
+  const only = process.env.ONLY?.split(','); save('results', Object.keys(JSON.parse(fs.readFileSync('data/courses.json', 'utf8'))).filter(c => !only || only.includes(c)).map(c => [c, resultSign(c)]));
   console.log(`完成 ${fs.readdirSync(dir).length} 條，${((Date.now() - t) / 1000).toFixed(0)} 秒`);
 } else {
   os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL);   // 不要拖慢電腦

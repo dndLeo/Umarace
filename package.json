@@ -8,7 +8,8 @@
     "build": "node tools/build.mjs",
     "precompute": "node tools/precompute.mjs",
     "check": "node tools/check.mjs",
-    "typecheck": "npx -y -p typescript tsc --noEmit --skipLibCheck --strict --noImplicitAny false --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom,dom.iterable --ignoreConfig src/main.ts src/source.d.ts"
+    "test": "node tools/test.mjs",
+    "typecheck": "npx -y -p typescript@7.1.2 tsc --noEmit --skipLibCheck --strict --noImplicitAny false --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom,dom.iterable --ignoreConfig src/main.ts src/source.d.ts && npx -y -p typescript@7.1.2 tsc --noEmit --skipLibCheck --strict false --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom,dom.iterable --ignoreConfig src/odds.ts src/source.d.ts"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

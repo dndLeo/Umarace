@@ -5,7 +5,7 @@ function envOf(s: any) {
 	const b = terms(s).map(c => c.flatMap(t => { const m = /^(season|weather|ground_condition|time)(==|!=|>=|<=)(\d+)$/.exec(t); return m ? [[m[1], m[2], +m[3]]] : []; }));
 	return b.length && b.every(x => x.length) ? b : undefined;
 }
-// 名次條件：[最前, 最後, 最前%, 最後%]，實際名次依出賽匹數換算
+// 名次條件：[最前, 最後, 最前%, 最後%]，實際名次依出賽匹數換算（src/fits.ts）。% 帶 .5 的是「不含」：>50 記成 50.5，<80 記成 79.5
 function rankOf(s: any) {
 	const b = terms(s).map(c => {
 		const r = [1, 99, 0, 100]; let hit = false;
@@ -14,7 +14,7 @@ function rankOf(s: any) {
 			hit = true;
 			const o = m[1] == 'order' ? 0 : 2, v = +m[3];
 			if (m[2] == '==') r[o] = r[o + 1] = v; else if (m[2] == '>=') r[o] = Math.max(r[o], v); else if (m[2] == '<=') r[o + 1] = Math.min(r[o + 1], v);
-			else if (m[2] == '>') r[o] = Math.max(r[o], v + (o ? 6 : 1)); else r[o + 1] = Math.min(r[o + 1], v - 1);
+			else if (m[2] == '>') r[o] = Math.max(r[o], v + (o ? 0.5 : 1)); else r[o + 1] = Math.min(r[o + 1], v - (o ? 0.5 : 1));
 		}
 		return hit ? r : null;
 	});

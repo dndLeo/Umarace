@@ -82,10 +82,9 @@ const off = (id: string, ids: number[], cards: Cards, s: Skills) => {
 };
 /** 一招分成幾步買：先白技，再升成金技（或◎）。每步的花費是順利時的價格 */
 export const tiers = (x: Got, ids: number[], cards: Cards, s: Skills) => { const w = base(x.id, s); return (w == x.id ? [w] : [w, x.id]).map(id => ({ id, cost: (s[id].sp || 0) * off(id, ids, cards, s) })); };
-/** 順利時的花費：滿凸卡、事件都拿到、每招都提示一次 */
-export function lowest(got: Got[], ids: number[], cards: Cards, s: Skills) {
-	return Math.round(got.reduce((a, x) => a + tiers(x, ids, cards, s).reduce((y, z) => y + z.cost, 0), 0));
-}
+
+/** 場次日期 2027/1/5 → 2027-01-05，才能和卡片的上線日比先後 */
+export const isoDay = (est: string) => est.replace(/\/(\d)(?!\d)/g, '/0$1').replace(/\//g, '-');
 
 /** PT 預算。用巴哈 LoH12 攻略（snA=15076）的三副卡組回推：全點完的實際花費約是原價 75%；精髓＋4 個繼承固有約 600，實際能繼承 6 個（父母 2＋祖父母 4），多的兩個照七折加 280；練到 7000 較充足 */
 export const PLAN = { real: 0.75, factor: 0.7, fixed: 880, uniq: 6, have: 7000, sharp: 0.9 };
@@ -120,28 +119,25 @@ export function lineup(e: Event, st: Style, cards: Cards, s: Skills, row: (id: s
 export function wares(x: ReturnType<typeof lineup>, s: Skills) {
 	return [...x.got.map(g => ({ f: false, t: tiers(g, x.war, x.mine, s).map(y => ({ id: y.id, cost: Math.round(y.cost) })) })), ...x.factors.map(id => ({ f: true, t: [{ id, cost: Math.round((s[id].sp || 0) * PLAN.factor) }] }))];
 }
-/** data/order.json 一個角色的結果。evo：[進化技能, 原本的金技, 進化多幾身（null＝金技不值得點）, 是不是劇本的, 沒選的]；cp：每招白技疊在整套上多幾身（排因子用）；deck：這隻馬用的六張；swap：和共用卡組差在哪（own＝共用卡組有她本人所以一定要換，more／less＝多了、少了哪些技能）。take：照順序點的 [技能, 花費, 疊上去多幾身, 來源（自帶、繼承、因子，空白＝卡片）]；drop：PT 不夠先放掉的，越前面越不划算，true＝只點白技就好；weak：單看很高、疊上去縮水的 [技能, 單獨幾身, 疊上去幾身, 花費] */
-export type Order = { name: string, look: string, evo: [string, string, number | null, boolean, string[]][], total: number, take: [string, number, number, string][], drop: [string, boolean, string, number, number][], weak: [string, number, number, number][], cp: [string, number][], deck: number[], swap: { out: number, in: number, up: number, own: boolean, more: string[], less: string[] }[] };
-
 /** 劇本進化：有選中的金技、達成條件，育成完可以挑 max 個進化成粉技，和角色自己的進化分開算。用卡組裡的友人卡判斷是哪個劇本 */
 const island = '最終評價會拿到「大好評」', all = '每次無人島評價會都拿到「大好評」', bath = '第 3 次湯浴會拿到「好湯」以上', baths = '每次湯浴會都拿到「好湯」以上';
-export const SCENARIO: { name: string, friend: string, card?: number, max: number, limit: string, have?: number, pt?: string, evo: [string, string, string][] }[] = [{
-	name: '無人島', friend: '塔可拜茵', max: 2, limit: '中、長距離',
+export const SCENARIO: { name: string, friend: string, card?: number, max: number, limit: string, /** 耐力的劇本上限 */ stamina: number, have?: number, pt?: string, evo: [string, string, string][] }[] = [{
+	name: '無人島', friend: '塔可拜茵', max: 2, limit: '中、長距離', stamina: 1700,
 	evo: [['411011', '203651', `學 2 個中距離或長距離技能；${island}`], ['411021', '203661', `學 2 個中距離或長距離技能；${island}`], ['411031', '202721', all], ['411041', '200511', all], ['411051', '202101', `學 2 個中距離技能；${island}`], ['411061', '200721', `學 2 個中距離技能；${island}`]]
 }, {
 	// 進化技能和部分金技台服還沒譯名，暫用名稱在 tools/soon.py
 	// PT：推薦卡組都是滿凸強卡，用日服強卡的實績 8000（一般卡約 7000）
-	name: '溫泉鄉', friend: '保科健子', max: 2, limit: '', have: 8000, pt: '7000～8300',
+	name: '溫泉鄉', friend: '保科健子', max: 2, limit: '', stamina: 1800, have: 8000, pt: '7000～8300',
 	evo: [['412011', '201662', baths], ['412021', '200531', `學 2 個逃馬技能；${bath}`], ['412031', '204001', `學 2 個先行技能；${bath}`], ['412041', '202791', baths], ['412051', '203361', `學 2 個差馬或追馬技能；${bath}`]]
 }, {
 	// 以下三個劇本台服還沒有，能力上限和 PT 看 kamigame 各劇本頁的育成實例；進化條件沒有台服譯文，留空
-	name: 'Dreams', friend: 'カジノドライヴ', max: 2, limit: '', have: 8000, pt: '8200～8400',
+	name: 'Dreams', friend: 'カジノドライヴ', max: 2, limit: '', stamina: 1700, have: 8000, pt: '8200～8400',
 	evo: [['413011', '201652', ''], ['413021', '204181', ''], ['413031', '204191', ''], ['413041', '200511', ''], ['413051', '203651', '']]
 }, {
-	name: '特雷森軒', friend: '駿川手綱', card: 30305, max: 2, limit: '', have: 9000, pt: '8800～9400',
+	name: '特雷森軒', friend: '駿川手綱', card: 30305, max: 2, limit: '', stamina: 1800, have: 9000, pt: '8800～9400',
 	evo: [['414011', '201662', ''], ['414021', '204391', ''], ['414031', '203651', ''], ['414041', '202791', ''], ['414051', '201051', ''], ['414061', '204171', '']]
 }, {
-	name: '駿大祭', friend: '吾妻', max: 2, limit: '', have: 10000, pt: '9000～10000 以上',
+	name: '駿大祭', friend: '吾妻', max: 2, limit: '', stamina: 1850, have: 10000, pt: '9000～10000 以上',
 	evo: [['415011', '202551', ''], ['415021', '203501', ''], ['415031', '202721', ''], ['415041', '200511', ''], ['415051', '204051', ''], ['415061', '202751', '']]
 }];
 export const scenarioOf = (war: number[], cards: { [id: string]: Card }) => SCENARIO.find(s => war.some(c => s.card ? c == s.card : cards[c].name == s.friend));
