@@ -89,8 +89,8 @@ const swaps = [], same = {};
 for (const st of Object.keys(NAME)) for (const x of drainPlan(order[e.id + st]).own) {
   swapped = x.deck; drains = drainsOf(x); delete pools[st]; delete settled[st]; swaps.push([st, x.name, x.look, same[st + [...x.deck].sort() + '|' + drains] ??= trade(st, ` ${x.name}`)]);   // 同一副卡、同一組技能只算一次
 }
-// 會跑大逃的推薦逃馬：技能、卡組都一樣，只有耐力另外算。[場上只有她一隻大逃, 還有別隻大逃一起搶先頭]
-const bigs = bigOf(order[e.id + 'nige']).map(x => { swapped = x.deck; drains = drainsOf(x); delete pools.nige; delete settled.nige; return [x.name, x.look, same['big' + [...x.deck].sort() + '|' + drains] ??= [trade('nige', ` ${x.name} 大逃獨跑`, { big: true, solo: true }), trade('nige', ` ${x.name} 大逃有人搶`, { big: true })]]; });
+// 建議跑大逃的馬：技能、卡組都一樣，只有耐力另外算。[場上只有她一隻大逃, 還有別隻大逃一起搶先頭]
+const bigs = bigOf(e.id, order[e.id + 'nige']).map(x => { swapped = x.deck; drains = drainsOf(x); delete pools.nige; delete settled.nige; return [x.name, x.look, same['big' + [...x.deck].sort() + '|' + drains] ??= [trade('nige', ` ${x.name} 大逃獨跑`, { big: true, solo: true }), trade('nige', ` ${x.name} 大逃有人搶`, { big: true })]]; });
 if (process.env.WRITE) {
   if (rest.length) throw new Error('試別組能力值時不能寫進攻略');
   const q = v => typeof v == 'number' ? v : `'${v}'`, esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -16,7 +16,7 @@ import { PLAN, SCENARIO, isoDay } from './deck';
 import { titleOf } from './title';
 
 const NAME: {[k: string]: [string, string]} = { nige: ['逃', '領頭'], senkou: ['先', '前列'], sasi: ['差', '居中'], oikomi: ['追', '後追'] };
-/** 腳質按鈕：大逃沿用逃的技能和卡組，只有耐力不同；咒馬是專門放降速技的馬 */
+/** 腳質按鈕：大逃和逃各列各的馬，技能、身距沿用逃，耐力另算；咒馬是專門放降速技的馬 */
 type Tab = Style | 'big' | 'curse';
 const TAB: [Tab, string][] = [['nige', '逃'], ['big', '大逃'], ['senkou', '先'], ['sasi', '差'], ['oikomi', '追'], ['curse', '咒馬']];
 const SHORT = { cm: 'CM', loh: 'LoH' };
@@ -209,7 +209,7 @@ export function guideView(root: HTMLElement) {
 		const top = picks(q.must, BASIC, true), have = new Set(top.map(x => x[0])), rest = [...new Set(all)].filter(id => !have.has(id));
 		return [...top.map(([id, note, t]) => [id, plainText(note), t] as const), ...rest.map(id => [id, ''] as const)].sort((a, b) => avg(b[0]) - avg(a[0]));
 	}
-	const charsOf = (e: Event) => e.plan!.chars.filter(c => c.style == S.style && (S.tab != 'big' || c.big));
+	const charsOf = (e: Event) => e.plan!.chars.filter(c => c.style == S.style && !!c.big == (S.tab == 'big'));
 	/** 這場有哪些按鈕：沒有推薦的大逃馬不放大逃，禁止降速技的場次不放咒馬 */
 	const tabs = (e: Event) => TAB.filter(([k]) => k == 'big' ? e.plan?.chars.some(c => c.big) : k == 'curse' ? curses[e.id]?.length : true);
 	/** 點到的那隻：介紹、固有、進化、建議點的技能 */
@@ -240,10 +240,10 @@ ${d.none.length ? `<p class="sub">沒有支援卡給的因子：${d.none.join('�
 
 	/** 咒馬：選角、卡組、降速技 */
 	function curseChar(e: Event) {
-		const x = curses[e.id][S.char], wis = e.plan!.stats.find(s => s[0] == '智力')![1], mid = courses[e.course].distanceType == 3;
+		const x = curses[e.id][S.char], wis = e.plan!.stats.find(s => s[0] == '智力')![1], golds = [...x.own, ...x.take].map(y => y[0]).filter(n => ['獨佔力', '慧眼', '布陣'].includes(n));
 		const list = (t: string, a: [string, string][]) => a.length ? `<h4>${t}</h4><ul class="sk">${a.map(([n, v]) => `<li>${n}<b class="ac">${v}</b></li>`).join('')}</ul>` : '';
-		return `<div class="ch"><strong>${x.name}</strong><span>${x.look}・${NAME[x.style][0]}</span></div><h4>支援卡</h4>${cardRow(x.deck)}<h4>能力值目標</h4><dl><dt>智力</dt><dd>${wis}（最優先）</dd><dt>其他</dt><dd>不用特別練</dd></dl>
-<h4>父母</h4><p>黃金船（RUN！亂！亂槍射手！！），繼承「Adventure of 564」${x.own.some(y => y[0] == '獨佔力') ? mid ? '，「獨佔力」沒發動時保底' : '，「獨佔力」靠它發動' : ''}。</p>${list('自帶的降速技', x.own)}${list('支援卡的降速技', x.take)}${list('靠因子補的降速技', x.factor)}`;
+		return `<div class="ch"><strong>${x.name}</strong><span>${x.look}・${NAME[x.style][0]}</span></div><h4>支援卡</h4>${cardRow(x.deck)}${x.choose.map(([n, a]) => `<p>${n}選「${a.join('」「')}」</p>`).join('')}<h4>能力值目標</h4><dl><dt>智力</dt><dd>${wis}（最優先）</dd><dt>其他</dt><dd>不用特別練</dd>${courses[e.course].surface == 2 ? '<dt>沙地適性</dt><dd>D 以上</dd>' : ''}</dl>
+<h4>父母</h4><p>黃金船（RUN！亂！亂槍射手！！），繼承「Adventure of 564」。</p><h4>金技</h4><p>只點${golds.map(n => `「${n}」`).join('')}，不要進化，其他金技都不點。</p>${list(`打${NAME[e.plan!.best][0]}馬的降速技（優先拿滿）`, x.main.map(([n, v, from]) => [`${n}<small>（${from}）</small>`, v]))}${list('其他自帶的降速技', x.own)}${list('其他支援卡的降速技', x.take)}${list('其他靠因子補的降速技', x.factor)}`;
 	}
 	function cursePanel(e: Event) {
 		const [verdict, why] = curseNote(e), list = curses[e.id];
@@ -257,7 +257,7 @@ ${d.none.length ? `<p class="sub">沒有支援卡給的因子：${d.none.join('�
 		const more = `<p class="all"><a href="#${e.course}-${S.tab == 'big' ? 'oonige' : S.style}">看${S.tab == 'big' ? '大逃' : NAME[S.style][0]}的完整身距表 →</a></p>`, p = e.plan;
 		if (!p) return auto(e) + more;
 		const q = p.styles[S.style];
-		return (S.tab == 'big' ? '<h3>大逃</h3><p>要點「強勢領頭」。和逃只差在耐力。</p>' : `<h3>${NAME[S.style].join('（')}）<em>${q.verdict}</em></h3><p>${q.why}</p>`) + charList(e) + useful + sections('固有', picks(q.inherit, INHERIT)) + sections('一般', basics(e)) + more
+		return (S.tab == 'big' ? `<h3>大逃<em>${p.big!.verdict}</em></h3><p>${p.big!.why}「強勢領頭」＋走位三件套＋綠技。</p>` : `<h3>${NAME[S.style].join('（')}）<em>${q.verdict}</em></h3><p>${q.why}</p>`) + charList(e) + useful + sections('固有', picks(q.inherit, INHERIT)) + sections('一般', basics(e)) + more
 			+ support(e);
 	}
 
@@ -292,7 +292,7 @@ ${p ? `<div class="lead">${li(p.lead)}</div>` : '<p class="lead">這場還沒有
 ${li(p ? p.keys : analyze(c, e.course))}
 ${p ? `<h2>隊伍怎麼組</h2>${li(p.team)}` : ''}
 <h2>你要用哪種腳質？</h2>
-<div class="styles" role="group" aria-label="腳質">${tabs(e).map(([k, n]) => `<button type="button" data-gstyle="${k}" aria-pressed="${S.tab == k}">${n}<small>${k == 'big' ? '耐力另算' : k == 'curse' ? curseNote(e)[0] : p ? p.styles[k].verdict : NAME[k][1]}</small></button>`).join('')}</div>
+<div class="styles" role="group" aria-label="腳質">${tabs(e).map(([k, n]) => `<button type="button" data-gstyle="${k}" aria-pressed="${S.tab == k}">${n}<small>${k == 'big' ? p!.big!.verdict : k == 'curse' ? curseNote(e)[0] : p ? p.styles[k].verdict : NAME[k][1]}</small></button>`).join('')}</div>
 <section>${panel(e)}</section>
 ${p ? `${(p.tables ?? []).filter(t => t.title != STAMINA).map(t => `<h2>${t.title}</h2><table class="info"><thead><tr>${t.head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${t.rows.map(([a, ...r]) => `<tr><th scope="row">${a}</th>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>${li(t.notes)}`).join('')}${trap.length ? `<h2>別拿的技能（${S.tab == 'big' ? '大逃' : NAME[S.style][1]}）</h2>${li(trap)}` : ''}` : ''}
 <footer><details><summary>資料來源</summary><p>${(p ? [...p.sources, ...(S.tab == 'curse' ? CURSE_SOURCES : [])] : [['GameTora 賽事資料', `https://gametora.com/zh-tw/umamusume/events/${e.kind == 'cm' ? 'champions-meeting?cm=' : 'league-of-heroes?loh='}${e.no}`]]).map(([t, u]) => `<a href="${u}">${t}</a>`).join('、')}</p></details></footer>`;

@@ -14,6 +14,7 @@ export const plan: Plan = {
 		'開跑 120m 內直線、彎道技能不發動。'
 	],
 	best: 'nige',
+	big: { verdict: '推薦', why: '帶隊拉開距離，配兩隻逃馬。沙地適性要練到 A。' },
 	styles: {
 		nige: {
 			verdict: '最推薦', why: '強角色最多，加速最好拿。走位三件套＋綠技。',
@@ -122,6 +123,7 @@ export const plan: Plan = {
 		{ name: '重砲', look: '搖滾☆MewMeow', style: 'nige', tier: 'S', date: '2026-02-02', own: 'HOP STEP♪LOCK ON!', evo: ['駕駛艙魔術師'], why: '固有：第 1～3 名，要超車，提速。' },
 		{ name: '希望城市', look: 'Red Devil Gear', style: 'nige', tier: 'A', need: [1380, 1520, 120, 370], date: '2027-01-07', own: 'Punkish Bite', evo: ['看我把賽場踏凹！', '不論對手是誰都沒差！'], why: '固有：終盤彎道提速加加速。' },
 		{ name: '小林歷奇', look: '陰陽八卦☆開運衣', style: 'nige', tier: 'A', date: '2023-12-22', own: '開運天翔', evo: ['小伶俐地開運！', '龍脈的波濤'], why: '固有：中盤後半提速加加速。' },
+		{ name: '雙渦輪', look: '暴衝！渦輪引擎', style: 'nige', tier: 'B', need: [1240, 1365, 115, 285], big: [[1180, 1290, 105, 260], ['1700＋4 個金回', '1700＋4 個金回', 105, 350]], date: '2024-06-27', own: '引擎全開！大噴射！', evo: ['1000萬%輸出！！', '跟上渦輪吧──！'], why: '固有：跑完 34% 後提速。' },
 		{ name: '北幸樽前', look: '粉藍海洋．地方偶像', style: 'senkou', tier: 'A', date: '2025-11-30', own: '躍出海面☆蹦跳貝殼', evo: ['感謝的故鄉組曲', '朝著北海全力衝刺'], why: '固有：賽程過半提速。' },
 		{ name: '北幸樽前', look: '繁星．光華．船隻', style: 'senkou', tier: 'B', date: '2024-05-14', own: '閃耀吧☆苫小牧', evo: ['用苫小牧美食大飽口福！', '全力奔跑吧！苫小牧之星'], why: '固有：第 3～4 名，終盤加速。' },
 		{ name: '貴婦人', look: 'Regina dei fiori', style: 'senkou', tier: 'B', date: '2025-12-27', own: '烈華的洗禮', evo: ['──請讓開', 'Power Am I'], why: '固有：第 1～5 名，彎道上提速。' },
