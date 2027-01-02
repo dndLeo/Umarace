@@ -400,6 +400,27 @@ export class RaceSolver {
 		this.baseAccel = ([0,1,2,0,1,2] as Phase[]).map((phase,i) => baseAccel(i > 2 ? UphillBaseAccel : BaseAccel, this.horse, phase));
 	}
 
+	/**
+	 * [攻略網] 複製現在的狀態、換上另一組還沒發動的技能繼續跑。技能發動前和沒帶技能時完全一樣，所以不用每次都從起跑重跑（src/core.ts 的 Bench）。
+	 * into＝寫進這個正常建立過的物件（會蓋掉它原本的內容）；憑空複製的物件跑起來慢好幾倍，要拿去跑的一定要給
+	 * 只能用在 hp 沒有狀態（NoopHpPolicy）、rng 固定的時候，這兩個是共用的
+	 */
+	fork(skills: PendingSkill[], wisCoef: number, into?: RaceSolver): RaceSolver {
+		const pacer = into?.pacer, s: RaceSolver = Object.assign(into ?? Object.create(RaceSolver.prototype), this), timers = this.timers, mods = this.modifiers;
+		s.timers = timers.map(t => new Timer(t.t));
+		const timer = (t: Timer) => s.timers[timers.indexOf(t)], sum = (x: CompensatedAccumulator) => new CompensatedAccumulator(x.acc, x.err), live = <T extends ActiveSkill>(l: T[]) => l.map(x => ({...x, durationTimer: timer(x.durationTimer)}));
+		s.accumulatetime = timer(this.accumulatetime); s.posKeepCooldown = timer(this.posKeepCooldown); s.kakariTimer = timer(this.kakariTimer); s.downhillTimer = timer(this.downhillTimer);
+		s.activeTargetSpeedSkills = live(this.activeTargetSpeedSkills); s.activeCurrentSpeedSkills = live(this.activeCurrentSpeedSkills); s.activeAccelSkills = live(this.activeAccelSkills);
+		s.modifiers = {...mods, targetSpeed: sum(mods.targetSpeed), currentSpeed: sum(mods.currentSpeed), accel: sum(mods.accel)};
+		s.horse = {...this.horse}; s.hillStart = this.hillStart.slice(); s.hillEnd = this.hillEnd.slice(); s.activateCount = this.activateCount.slice();
+		s.baseTargetSpeed = this.baseTargetSpeed.slice(); s.usedSkills = new Set(this.usedSkills); s.pendingRemoval = new Set(this.pendingRemoval);
+		s.gorosiRng = Object.assign(Object.create(Object.getPrototypeOf(this.gorosiRng)), this.gorosiRng);
+		s.pendingSkills = skills.slice(); s.wisCoef = wisCoef;
+		if (pacer) s.pacer = pacer;
+		if (this.pacer && this.pos < this.posKeepEnd) s.pacer = this.pacer.fork(this.pacer.pendingSkills, this.pacer.wisCoef, pacer);  // 位置保持結束後就不看領跑馬了
+		return s;
+	}
+
 	initHills() {
 		// note that slopes are not always sorted by start location in course_data.json
 		// sometimes (?) they are sorted by hill type and then by start
@@ -463,7 +484,7 @@ export class RaceSolver {
 		if (this.accumulatetime.t < this.startDelay) {
 			const partialFrame = this.startDelay - this.accumulatetime.t;
 			if (partialFrame < dt) {
-				this.timers.forEach(tm => tm.t += partialFrame);
+				for (let i = 0; i < this.timers.length; ++i) this.timers[i].t += partialFrame;
 				dt -= partialFrame;
 			} else {
 				// still must progress timers
@@ -480,7 +501,7 @@ export class RaceSolver {
 		const displacement = halfv + this.modifiers.currentSpeed.acc + this.modifiers.currentSpeed.err;
 		this.pos += displacement * dt;
 		this.hp.tick(this, dt);
-		this.timers.forEach(tm => tm.t += dt);
+		for (let i = 0, ts = this.timers, n = ts.length; i < n; ++i) ts[i].t += dt;
 		this.updateHills();
 		this.updatePhase();
 		this.processSkillActivations();

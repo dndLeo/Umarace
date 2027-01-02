@@ -6,6 +6,7 @@ import { Region, RegionList } from '../engine/Region';
 import { Rule30CARng } from '../engine/Random';
 import { RaceSolver } from '../engine/RaceSolver';
 import { getParser } from '../engine/ConditionParser';
+import { kTrue } from '../engine/ActivationConditions';
 import { ImmediatePolicy, RandomPolicy, StraightRandomPolicy, AllCornerRandomPolicy } from '../engine/ActivationSamplePolicy';
 import { buildBaseStats, buildAdjustedStats, buildSkillData, conditionsWithActivateCountsAsRandom, Perspective } from '../engine/RaceSolverBuilder';
 import { WIS, wisCoef } from './wis';
@@ -104,7 +105,7 @@ const PACER_SKILLS = (): any[] => [3.0, 1.2].map((d, i) => ({
 const parser = getParser(conditionsWithActivateCountsAsRandom);
 
 export class Bench {
-	memo = new Map<string, Row>(); pacer: any = null; course: any; base: any; horse: any; params: any; whole: RegionList; time0: number; spurt: number; coef: number;
+	memo = new Map<string, Row>(); /** 裸馬每隔一小段的存檔點，帶技能的從發動前最近的一個接著跑 */ saves: { horse: any, course: any, pacer: any, list: RaceSolver[], /** 接著跑時重複使用的物件 */ work: RaceSolver } | null = null; same = new Map<string, number>(); pacer: any = null; course: any; base: any; horse: any; params: any; whole: RegionList; time0: number; spurt: number; coef: number;
 	/** ground：1 良～4 極差；身距表固定用良 */
 	constructor(courseId: number, style: Style, stats = STATS, ground = 1) {
 		this.course = CourseHelpers.getCourse(courseId);
@@ -122,10 +123,23 @@ export class Bench {
 	}
 	get perSec() { return this.spurt / M_PER_BASHIN; }
 
-	run(pending: any[], wis = this.coef) {
+	start(pending: any[], wis = this.coef) {
 		const pacer = this.pacer && new RaceSolver({ horse: this.pacer, course: this.course, hp: NoopHpPolicy, skills: PACER_SKILLS(), rng: MID });
-		const s = new RaceSolver({ pacer, horse: this.horse, course: this.course, hp: NoopHpPolicy, skills: pending, rng: MID, wisCoef: wis });
-		const D = this.course.distance;
+		return new RaceSolver({ pacer, horse: this.horse, course: this.course, hp: NoopHpPolicy, skills: pending, rng: MID, wisCoef: wis });
+	}
+	/** 發動位置 first 之前最後一個存檔點；馬、賽道換過就重存 */
+	save(first: number) {
+		let v = this.saves;
+		if (!v || v.horse != this.horse || v.course != this.course || v.pacer != this.pacer) {
+			const s = this.start([]), list: RaceSolver[] = []; v = this.saves = { horse: this.horse, course: this.course, pacer: this.pacer, list, work: this.start([]) };
+			for (let k = 1; s.pos < this.course.distance; k++) { s.step(DT); if (k % 24 == 0) list.push(s.fork([], 0)); }
+		}
+		let lo = 0, hi = v.list.length; while (lo < hi) { const m = (lo + hi) >> 1; if (v.list[m].pos < first) lo = m + 1; else hi = m; }
+		return lo ? v.list[lo - 1] : null;
+	}
+
+	run(pending: any[], wis = this.coef) {
+		const D = this.course.distance, from = pending.length ? this.save(Math.min(D, ...pending.map(x => x.trigger.start))) : null, s = from ? from.fork(pending, wis, this.saves!.work) : this.start(pending, wis);
 		let prev = 0;
 		while (s.pos < D) { prev = s.pos; s.step(DT); }
 		// 終點落在兩格之間，用內插取得精確時間
@@ -153,9 +167,13 @@ export class Bench {
 				skillId: id, perspective: x.perspective, rarity: x.rarity, extraCondition: x.extraCondition,
 				effects: x.effects.slice(), trigger: pos[i][Math.floor(k * pos[i].length / n)]
 			}));
-			const r = this.run(made());
-			if (wis) extra += (r.time - this.run(made(), WIS_HIGH).time) * this.perSec / (WIS_HIGH - this.coef);
-			gains.push((this.time0 - r.time) * this.perSec * (p.debuff ? -1 : 1));
+			// 效果、位置、稀有度都一樣，又沒有要看比賽狀況的條件，結果就一樣，不用再跑
+			const time = (coef: number) => {
+				const p = made(), key = p.every(x => x.extraCondition === kTrue) ? JSON.stringify([coef, p.map(x => [x.perspective, x.rarity, x.trigger.start, x.trigger.end, x.effects])]) : '';
+				let t = key ? this.same.get(key) : undefined; if (t === undefined) { t = this.run(p, coef).time; if (key) this.same.set(key, t); } return t;
+			}, t = time(this.coef);
+			if (wis) extra += (t - time(WIS_HIGH)) * this.perSec / (WIS_HIGH - this.coef);
+			gains.push((this.time0 - t) * this.perSec * (p.debuff ? -1 : 1));
 		}
 		const b = gains.reduce((a, x) => a + x, 0) / n;
 		const row = { id, b, lo: Math.min(...gains), hi: Math.max(...gains), ...(wis ? { x: extra / n } : {}), ...p };

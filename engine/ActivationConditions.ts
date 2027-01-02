@@ -13,7 +13,7 @@ import {
 } from './ActivationSamplePolicy';
 
 // K as in SKI combinators
-function kTrue(_: RaceState) {
+export function kTrue(_: RaceState) {
 	return true;
 }
 
