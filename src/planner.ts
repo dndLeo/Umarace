@@ -164,7 +164,7 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 	const halt = () => { crew?.stop(); crew = null; };
 	async function hire(): Promise<Crew> {
 		if (crew) return crew;
-		const url = URL.createObjectURL(new Blob([await lazy('odds')], { type: 'text/javascript' })), n = Math.min(6, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)), wait = new Map<number, [(x: any) => void, (e: any) => void]>(); let id = 0;
+		const url = URL.createObjectURL(new Blob([await lazy('odds')], { type: 'text/javascript' })), n = Math.min(8, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)), wait = new Map<number, [(x: any) => void, (e: any) => void]>(); let id = 0;
 		const all = Array.from({ length: n }, () => { const w = new Worker(url); w.onmessage = e => { const x = wait.get(e.data.id); wait.delete(e.data.id); if (e.data.error) x?.[1](new Error(e.data.error)); else x?.[0](e.data.out); }; w.onerror = e => { wait.forEach(x => x[1](new Error(e.message))); wait.clear(); }; return w; });
 		return crew = { n, stop: () => { all.forEach(w => w.terminate()); URL.revokeObjectURL(url); }, ask: (i, msg) => new Promise((ok, no) => { wait.set(++id, [ok, no]); all[i].postMessage({ ...msg, id }); }) };
 	}
@@ -194,7 +194,7 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 		busy = true; note('計算中…'); out.innerHTML = '<div class="bar"><div id="p-bar"></div></div>'; out.scrollIntoView({ block: 'nearest' });
 		try {
 			const c = await hire(); if (me != run) return;
-			const { list: _, live: ids, evos: _e, sevo: _s, budget: _b, smax: _m, accel: _a, ...setup } = job, { needs, late }: { needs: Needs, late: { [id: string]: number } } = (await Promise.all(Array.from({ length: c.n }, (_, i) => c.ask(i, { job: setup, ids }))))[0];
+			const { list: _, live: ids, evos: _e, sevo: _s, budget: _b, smax: _m, accel: _a, ...setup } = job, { needs, late }: { needs: Needs, late: { [id: string]: number } } = (await Promise.all(Array.from({ length: c.n }, (_, i) => c.ask(i, { job: setup, ids, event: S.event }))))[0];
 			// 沒拿到要先發動的那招，那段加速就不會出現，不能算進建議量
 			for (const i in late) if ((B.unlock[i] ?? []).some(u => !list.some(w => w.t.some(t => t.id == u)))) delete late[i];
 			job.accel = { ...job.accel!, of: late, own: sum(job.own.map(i => late[i] ?? 0)) };
@@ -205,7 +205,7 @@ ${choices.length ? `<h3>事件選了哪個技能</h3><div class="picks two">${ch
 				await Promise.all(left.map(async (own, i) => { for (;;) { const part = own.length ? own.shift() : left.reduce((a, b) => b.length > a.length ? b : a).pop(); if (part == null) return; (await c.ask(i, { sets, step, part, parts })).forEach((v: number, k: number) => res[k] += v); } }));
 				return res;
 			};
-			const plan = await solve(job, score, needs, c.n * 2, d => { const b = me == run && root.querySelector<HTMLElement>('#p-bar'); if (b) b.style.width = d * 100 + '%'; });
+			const plan = await solve(job, score, needs, 12, d => { const b = me == run && root.querySelector<HTMLElement>('#p-bar'); if (b) b.style.width = d * 100 + '%'; });
 			if (me != run) return;
 			// 推薦的整套跑 100 次，看體力撐不撐得住
 			const top = new Map(plan.steps.map(([i, n]) => [i, list[i].t[n - 1].id])), set = [...new Set([...job.own, ...[...top.values()].map(i => plan.turn[i] ?? i)])].filter(i => ids.includes(i)).sort(), tank = await c.ask(0, { tank: set, ids: job.own }); if (me != run) return;

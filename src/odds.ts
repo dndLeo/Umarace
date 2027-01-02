@@ -76,7 +76,7 @@ export function judge(job: Setup, N = DRAWS) {
 	/** 追比：目標速度、加速度各加多少（看意志力） */
 	const duelV = (200 * G) ** 0.708 * 1e-4, duelA = (160 * G) ** 0.59 * 1e-4;
 	type Part = { x: any, r: any[], key: Key | null };
-	type Ready = { /** 前提沒成立時剩下的效果 */ plain: Part[] | null, tag: string, order: number[], fires: boolean[], need: [number, number, number] | null, list: Part[] };
+	type Ready = { id: string, heal: boolean, /** 每次抽樣的發動位置，用到才算 */ spots: any[][], /** 前提沒成立時剩下的效果 */ plain: Part[] | null, tag: string, order: number[], fires: boolean[], need: [number, number, number] | null, list: Part[] };
 	const made = new Map<string, Ready>(), seat = (k: number) => job.seat[(k * 7 + 3) % N * job.seat.length / N | 0];
 	const ready = (id: string): Ready => {
 		const old = made.get(id); if (old) return old;
@@ -93,7 +93,8 @@ export function judge(job: Setup, N = DRAWS) {
 			}
 			return out;
 		}, list = build(all), free = all.filter((_: any, i: number) => !keyOf((S.raw[i] as string[]).join('&')));
-		const now = {
+		const now: Ready = {
+			id, heal: isHeal(id), spots: [],
 			plain: list.some(x => x.key) ? free.length ? build(free) : [] : null,
 			tag: String.fromCharCode(made.size + 1), order, need: need(id), fires: draw.map((d, k) => d + 0.5 < p * N && (!rank || rank.includes(seat(k)))),
 			list
@@ -103,19 +104,31 @@ export function judge(job: Setup, N = DRAWS) {
 	// 領跑馬每次都一樣，先跑好記下位置，之後照時間查
 	const trace: number[] = [], TICK = 1 / 45;
 	if (B.pacer) { const p = new RaceSolver({ horse: B.pacer, course: B.course, hp: NoopHpPolicy, rng: MID as any, skills: [3, 1.2].map((d, i) => ({ skillId: 'pacer' + i, perspective: 1, rarity: 1, trigger: { start: 0, end: 100 }, extraCondition: () => true, effects: [{ type: 31, baseDuration: d, modifier: 0.2 }] })) as any }); p.startDelay = 0; trace.push(0); while (p.pos < D / 2) { p.step(TICK); trace.push(p.pos); } }
-	const shadow = () => ({ t: 0, pos: 0, startDelay: 0, step(dt: number) { this.t += dt; const x = this.t / TICK, i = Math.min(Math.floor(x), trace.length - 2); this.pos = trace[i] + (trace[i + 1] - trace[i]) * (x - i); } });
+	const shadow = (): any => ({ t: 0, pos: 0, startDelay: 0, fork(_: any, _c: any, into?: any) { const p = into ?? shadow(); p.t = this.t; p.pos = this.pos; return p; }, step(dt: number) { this.t += dt; const x = this.t / TICK, i = Math.min(Math.floor(x), trace.length - 2); this.pos = trace[i] + (trace[i + 1] - trace[i]) * (x - i); } });
 	const marks = [D / 6, D * 2 / 3];
 	/** 跑一趟要幾秒。換階段前後切細、其他地方一步 0.1 秒，和全程 1/45 秒比，單招平均差 0、最多 0.16 身 */
 	let rich = false;   // 體力當成無限，用來算基準
 	let state = { spurt: true, left: true, duel: true };   // 最近一趟：全力衝刺、跑完還有體力、追比撐到終點
-	const run = (skills: any[]) => {
-		// 引擎每一步都會掃過所有還沒發動的技能，所以快到位置時才交給它（會隨機啟動其他金技的例外，它要看得到全部）
-		const wait = skills.some(x => x.effects.some((e: any) => e.type == 37)) ? [] : skills.filter(x => x.trigger.start > 4).sort((x, y) => y.trigger.start - x.trigger.start), later = new Set(wait);
-		const tank = new Tank(B.course, job.ground, nige, stat.guts), s = new RaceSolver({ pacer: B.pacer && shadow() as any, horse: B.horse, course: B.course, hp: tank, skills: skills.filter(x => !later.has(x)), rng: MID as any, wisCoef: B.coef }), top = s.lastSpurtSpeed;
-		if (rich) tank.hp = tank.maxHp = 1e9;
-		let prev = 0, dt = TICK, line = -1, duel = 0;
+	/** 存檔點：接著跑需要的全部狀態；cut＝發動位置在這之前的技能都交給引擎了，fed＝已經交了幾招 */
+	type Save = { s: RaceSolver, tank: Tank, cut: number, fed: number, line: number, duel: number, top: number };
+	const tanks = () => new Tank(B.course, job.ground, nige, stat.guts), born = (skills: any[], hp: Tank) => new RaceSolver({ pacer: B.pacer && shadow(), horse: B.horse, course: B.course, hp, skills, rng: MID as any, wisCoef: B.coef });
+	const pool: Save[] = []; let work: RaceSolver | null = null, fuel: Tank;   // 存檔和接著跑用的物件都重複使用，不要每次新建
+	/** feed＝照交給引擎的順序排好的技能（見 split）；from＝從哪個存檔接著跑；cuts＝跑到這幾個發動位置之前要存檔（由小到大），依序放進 stack */
+	const run = (first: any[], feed: any[], from?: Save, cuts: number[] = [], stack: Save[] = []) => {
+		let tank: Tank, s: RaceSolver, prev = 0, dt = TICK, line = -1, duel = 0, fed = 0, next = 0, top: number;
+		if (from) { work ??= born([], fuel = tanks()); tank = Object.assign(fuel, from.tank); s = from.s.fork(from.s.pendingSkills, B.coef, work); s.hp = tank; ({ line, duel, fed, top } = from); }
+		else { tank = tanks(); s = born(first, tank); top = s.lastSpurtSpeed; if (rich) tank.hp = tank.maxHp = 1e9; }
 		while (s.pos < D) {
-			prev = s.pos; while (wait.length && wait[wait.length - 1].trigger.start < prev + 4) s.pendingSkills.push(wait.pop());
+			prev = s.pos;
+			while (next < cuts.length && cuts[next] < prev + 4) {
+				const v = pool[stack.length] ??= { s: born([], tanks()), tank: tanks() } as Save; s.fork(s.pendingSkills, B.coef, v.s); Object.assign(v.tank, tank);
+				v.cut = cuts[next++]; v.fed = fed; v.line = line; v.duel = duel; v.top = top; stack.push(v);
+			}
+			if (fed < feed.length && feed[fed].trigger.start < prev + 4) {
+				do s.pendingSkills.push(feed[fed++]); while (fed < feed.length && feed[fed].trigger.start < prev + 4);
+				// 引擎不會刪掉已經結束的計時器，每一步都要全部更新；順手清掉
+				const e = s as any; if (s.timers.length > 8) s.timers = [s.accumulatetime, s.posKeepCooldown, e.kakariTimer, e.downhillTimer, ...[...s.activeTargetSpeedSkills, ...s.activeCurrentSpeedSkills, ...s.activeAccelSkills].map(x => x.durationTimer)];
+			}
 			dt = s.startDash || marks.some(m => prev > m - 3 && prev < m + 0.5) ? TICK : 0.1; tank.healed = false; s.step(dt);
 			// 終盤才回復的，重新決定要用多快衝刺
 			if (tank.healed && s.phase >= 2 && s.lastSpurtSpeed < top) { s.lastSpurtTransition = -1; s.lastSpurtSpeed = top; s.isLastSpurt = false; }
@@ -130,18 +143,43 @@ export function judge(job: Setup, N = DRAWS) {
 		return s.accumulatetime.t - dt * (s.pos - D) / (s.pos - prev);
 	};
 	type Done = { t: number, spurt: boolean, left: boolean, duel: boolean };
-	const one = (skills: any[]): Done => { const t = run(skills); return { t, ...state }; };
-	const time0 = run([]), seen = Array.from({ length: N }, () => new Map<string, Done>()), tally = { spurt: 0, left: 0, duel: 0 };
+	type Race = { key: string, first: any[], feed: any[], /** 一開始就交給引擎的是哪些；一樣的才能共用存檔 */ head: string };
+	// 引擎每一步都會掃過所有還沒發動的技能，所以快到位置時才交給它（會隨機啟動其他金技的例外，它要看得到全部）
+	const split = (key: string, skills: any[]): Race => {
+		const all = skills.some(x => x.effects.some((e: any) => e.type == 37)), first = all ? skills : skills.filter(x => x.trigger.start <= 4);
+		return { key, first, feed: all ? [] : skills.filter(x => x.trigger.start > 4).reverse().sort((x, y) => x.trigger.start - y.trigger.start), head: (all ? '*' : '') + first.map(x => x.tag).join() };
+	};
+	/** 兩場比賽從哪個發動位置開始不一樣；−1＝一開始就不一樣 */
+	const apart = (a: Race, b: Race) => {
+		if (a.head != b.head || a.head[0] == '*') return -1;
+		for (let i = 0; ; i++) { const x = a.feed[i], y = b.feed[i]; if (!x && !y) return D; if (!x || !y || x.tag != y.tag) return Math.min(x?.trigger.start ?? D, y?.trigger.start ?? D); }
+	};
+	const order = (a: Race, b: Race) => {
+		if (a.head != b.head) return a.head < b.head ? -1 : 1;
+		for (let i = 0; ; i++) { const x = a.feed[i], y = b.feed[i]; if (!x || !y) return +!x - +!y; if (x.tag != y.tag) return x.trigger.start - y.trigger.start || (x.tag < y.tag ? -1 : 1); }
+	};
+	/** 一次跑完好幾場。前半段技能一樣的只跑一次：照發動順序排好，在和後面幾場分岔的地方存檔，後面的從存檔接著跑；結果和各自從頭跑一模一樣 */
+	const runs = (list: Race[], put: (key: string, v: Done) => void) => {
+		list.sort(order); const gap = list.map((x, i) => i ? apart(list[i - 1], x) : -1), stack: Save[] = [];
+		list.forEach((x, i) => {
+			while (stack.length && stack[stack.length - 1].cut > gap[i]) stack.pop();
+			const from = gap[i] < 0 ? undefined : stack[stack.length - 1], cuts: number[] = [];
+			for (let j = i + 1, low = Infinity; j < list.length && gap[j] > Math.max(gap[i], -1); j++) if (gap[j] < low) cuts.unshift(low = gap[j]);
+			const t = run(x.first, x.feed, from, cuts, stack); put(x.key, { t, ...state });
+		});
+	};
+	const time0 = run([], []), seen = Array.from({ length: N }, () => new Map<string, Done>()), tally = { spurt: 0, left: 0, duel: 0 };
 	// 抽樣分組：先排粗選也會用到的，每組在粗選、定案時分到的次數才會差不多
 	const turn = Array.from({ length: N }, (_, k) => k).sort((a, b) => (a % 4 ? a % 2 ? 2 : 1 : 0) - (b % 4 ? b % 2 ? 2 : 1 : 0) || a - b), rankOf = new Map(turn.map((k, i) => [k, i]));
-	/** 這幾招一起帶，期望快幾身；step 越大抽越少次，粗選用。分給多個 Worker 時每個只算第 part 組（共 parts 組），各組加起來才是答案 */
-	const gain = (ids: string[], step = 1, part = 0, parts = 1) => {
-		const all = ids.map(id => ({ id, ...ready(id) })); let t = 0;
+	/** 每一組技能一起帶，期望各快幾身；step 越大抽越少次，粗選用。分給多個 Worker 時每個只算第 part 組（共 parts 組），各組加起來才是答案 */
+	const gains = (sets: string[][], step = 1, part = 0, parts = 1) => {
+		const alls = sets.map(ids => ids.map(ready)), t = sets.map(() => 0);
 		for (let k = 0; k < N; k += step) {
 			if (rankOf.get(k)! % parts != part) continue;
-			const spot = (x: typeof all[0]) => x.list.map(({ r }) => r[Math.floor(x.order[k] * r.length / N)]), lit = all.filter(x => x.fires[k] && x.list.length).map(x => ({ ...x, at: spot(x), mark: '' })), on = lit.map(x => {
+			const lack = new Map<string, Race>(), spot = (order: number[], list: Part[]) => list.map(({ r }) => r[Math.floor(order[k] * r.length / N)]), keys = alls.map(all => {
+			const lit = all.filter(x => x.fires[k] && x.list.length).map(x => ({ id: x.id, tag: x.tag, plain: x.plain, need: x.need, heal: x.heal, order: x.order, list: x.list, at: x.spots[k] ??= spot(x.order, x.list), mark: '' })), on = lit.map(x => {
 				if (!x.plain) return x;
-				const heals = lit.filter(y => y.id != x.id && isHeal(y.id)).map(y => y.at[y.at.length - 1]).sort((a, b) => a.start - b.start);
+				const heals = lit.filter(y => y.id != x.id && y.heal).map(y => y.at[y.at.length - 1]).sort((a, b) => a.start - b.start);
 				let at = x.at, ok = true; x.list.forEach(({ key, x: p }, i) => {
 					if (!key) return;
 					// 要先回復幾次：到第幾次回復為止；隨機位置的要在那之後，固定位置的就等到那時候才發動
@@ -150,16 +188,19 @@ export function judge(job: Setup, N = DRAWS) {
 					else if (hit) at = at.map((a, j) => j == i ? hit : a);
 				});
 				if (ok) return { ...x, at, mark: '+' + at.map(a => a.start | 0) };
-				const list = x.plain; return { ...x, list, at: spot({ ...x, list }), mark: '-' };
+				const list = x.plain; return { ...x, list, at: spot(x.order, list), mark: '-' };
 			}).filter(x => x.list.length);
 			const go = on.filter(x => !x.need || on.filter(y => y != x && !y.need && y.at[0].start >= x.need![0] * D - 1 && y.at[0].start < x.need![1] * D).length >= x.need[2]);
 			// 這次會發動的技能和之前跑過的一樣，結果就一樣，不用再跑
-			const key = go.map(x => x.tag + x.mark).join(''); let v = seen[k].get(key);
-			if (v === undefined) seen[k].set(key, v = one(go.flatMap(({ id, list, at }) => list.map(({ x }, i) => ({ skillId: id, perspective: x.perspective, rarity: x.rarity, extraCondition: x.extraCondition, effects: x.effects.slice(), trigger: at[i] })))));
-			t += time0 - v.t; tally.spurt += +v.spurt; tally.left += +v.left; tally.duel += +v.duel;
+			const key = go.map(x => x.tag + x.mark).join('');
+			if (!seen[k].has(key) && !lack.has(key)) lack.set(key, split(key, go.flatMap(({ id, tag, mark, list, at }) => list.map(({ x }, i) => ({ tag: tag + mark + '/' + i, skillId: id, perspective: x.perspective, rarity: x.rarity, extraCondition: x.extraCondition, effects: x.effects.slice(), trigger: at[i] })))));
+			return key;
+			});
+			runs([...lack.values()], (key, v) => seen[k].set(key, v));
+			keys.forEach((key, i) => { const v = seen[k].get(key)!; t[i] += time0 - v.t; tally.spurt += +v.spurt; tally.left += +v.left; tally.duel += +v.duel; });
 		}
-		return t / Math.ceil(N / step) * B.perSec;
-	};
+		return t.map(x => x / Math.ceil(N / step) * B.perSec);
+	}, gain = (ids: string[]) => gains([ids])[0];
 	/** 這一組跑完 N 次，體力撐得住的有幾次 */
 	const stamina = (ids: string[], own: string[] = []) => {
 		tally.spurt = tally.left = tally.duel = 0; gain(ids); const out = { ...tally }, poor = gain(own);
@@ -171,11 +212,13 @@ export function judge(job: Setup, N = DRAWS) {
 	const needs = (ids: string[]): Needs => Object.fromEntries(ids.flatMap(id => { const q = ready(id).need; if (!q && ready(id).plain) { const h = Math.max(0, ...ready(id).list.map(x => x.key ? Math.max(x.key.heal, +x.key.now) : 0)), from = ids.filter(y => y != id && isHeal(y)); return h && from.length ? [[id, { n: h - 1, from }]] : []; } return q ? [[id, { n: q[2], from: ids.filter(y => { const o = ready(y), r = o.list[0]?.r; return y != id && !o.need && r && r.length && r.every(z => z.start >= q[0] * D - 1 && z.start < q[1] * D) && o.fires.filter(Boolean).length > N / 2; }) }]] : []; }));
 	/** 終盤（跑完 2/3 以後）的加速度：照這條賽道的發動位置看，過半的機會會接進終盤（效果至少四分之一在終盤）才算，例如中盤尾段下坡發動、延續到終盤的；整段在序盤、中盤的不算 */
 	const late = (ids: string[]) => Object.fromEntries(ids.map(id => [id, lateAccel(ready(id).list, D)] as const).filter(x => x[1]));
-	return { gain, needs, stamina, late, bare: time0 };
+	return { /** 記住了幾場比賽的結果 */ size: () => seen.reduce((a, x) => a + x.size, 0), gains, gain, needs, stamina, late, bare: time0 };
 }
 
 const me = globalThis as any;
 if (typeof me.WorkerGlobalScope != 'undefined') {
-	let J: ReturnType<typeof judge>;
-	me.onmessage = (e: any) => { const { id, job, ids, tank, sets, step, part, parts } = e.data; try { if (job) { J = judge(job); me.postMessage({ id, out: { needs: J.needs(ids), late: J.late(ids) } }); } else if (tank) me.postMessage({ id, out: J.stamina(tank, ids) }); else me.postMessage({ id, out: sets.map((s: string[]) => J.gain(s, step, part, parts)) }); } catch (x: any) { me.postMessage({ id, error: String(x?.stack ?? x) }); } };
+	let J: ReturnType<typeof judge>, now: Setup, sign = '';
+	// 場次、馬、賽道、能力都沒變（只改 PT、提示等級、技能清單）就沿用跑過的比賽；名次限制只看技能和場次，補上新技能的就好。記太多才清掉
+	const open = (job: Setup, event: string) => { const { rank, ...rest } = job, k = JSON.stringify([event, rest]); if (k != sign || J.size() > 1e5) { J = judge(now = job); sign = k; } else Object.assign(now.rank, rank); };
+	me.onmessage = (e: any) => { const { id, job, event, ids, tank, sets, step, part, parts } = e.data; try { if (job) { open(job, event); me.postMessage({ id, out: { needs: J.needs(ids), late: J.late(ids) } }); } else if (tank) me.postMessage({ id, out: J.stamina(tank, ids) }); else me.postMessage({ id, out: J.gains(sets, step, part, parts) }); } catch (x: any) { me.postMessage({ id, error: String(x?.stack ?? x) }); } };
 }
