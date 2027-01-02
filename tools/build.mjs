@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { jobs } from './order.mjs';
-import { load, resultSign, staminaSign, accelSign } from './fresh.mjs';
+import { load, resultSign, staminaSign, accelSign, drainPlan } from './fresh.mjs';
 const read = f => fs.readFileSync(f, 'utf8'), write = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
 const courses = JSON.parse(read('data/courses.json')), results = Object.fromEntries(Object.keys(courses).map(c => [c, read(`data/results/${c}.json`)]));
 
@@ -100,8 +100,8 @@ const order = {}, saved = JSON.parse(read('data/order.json')), expect = JSON.par
 if (!wrong.length) for (const j of jobs({ ...info, table }, EVENTS, e => JSON.parse(results[e.course]))) {
   const x = saved[j.key]?.find(y => y.name == j.name && y.look == j.look), n = i => (table[i] ?? skills[i]).name; // 進化前是純回復的金技不在 table
   if (!x) { wrong.push(`${j.key} ${j.name} 沒有技能順序，先跑 node tools/order.mjs ${j.key.match(/^[a-z]+\d+/)[0]}`); continue; }
-  // 換過卡的馬耐力要另外算
-  { const c = EVENTS.find(e => j.key.startsWith(e.id)).plan.chars.find(c => c.style == j.st && c.name == x.name && c.look == x.look); if (c && !!c.need != x.swap.length > 0) console.warn(c.need ? '沒換卡卻寫了 need，請刪掉' : '換過卡但沒有 need，請跑 node tools/stamina.mjs', j.key, x.name); }
+  // 換過卡、或點的耗體力技和其他馬不一樣，耐力要另外算
+  { const c = EVENTS.find(e => j.key.startsWith(e.id)).plan.chars.find(c => c.style == j.st && c.name == x.name && c.look == x.look); if (c && !!c.need != drainPlan(saved[j.key]).own.includes(x)) console.warn(c.need ? '耐力和其他馬一樣卻寫了 need，請跑 WRITE=1 node tools/stamina.mjs' : '耐力要另外算但沒有 need，請跑 WRITE=1 node tools/stamina.mjs', j.key, x.name); }
   if (x.sign != j.sign) old.add(j.key.match(/^[a-z]+\d+/)[0]);
   // 終盤的加速度：tools/order.mjs 照這條賽道的發動位置算好的，序盤、中盤的沒有
   const late = i => x.late?.[i] ?? 0;

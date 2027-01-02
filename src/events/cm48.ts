@@ -38,7 +38,7 @@ export const plan: Plan = {
 				[30080, '自由', '補因子：「可疑的作戰」「對抗意識○」'],
 				[20023, '自由', 'SR，補因子：「喜歡獨處○」「獨行俠」']
 			],
-			stats: '速 2150／耐 1180／力 1700／根 1300／智 1700'
+			stats: '速 2150／耐 1675／力 1700／根 1300／智 1700'
 		},
 		nige: {
 			verdict: '可以玩', why: '要有覺醒 7 的無聲鈴鹿。走位三件套＋綠技。',
@@ -63,7 +63,7 @@ export const plan: Plan = {
 				[30218, '自由', '補因子：「奮不顧身」'],
 				[30208, '自由', '補因子：「激昂的內心」「滑流」']
 			],
-			stats: '速 2150／耐 1460／力 1700／根 1300／智 1700'
+			stats: '速 2150／耐 1800／力 1700／根 1300／智 1700'
 		},
 		sasi: {
 			verdict: '推薦', why: '放聲歡呼第一，愛如往昔第二。',
@@ -88,7 +88,7 @@ export const plan: Plan = {
 				[30218, '自由', '補因子：「奮不顧身」「不顧後果」「不服輸」'],
 				[30311, '自由', '補因子：「乘載心意」「乘流而行」']
 			],
-			stats: '速 2150／耐 1060／力 1700／根 1300／智 1700'
+			stats: '速 2150／耐 1205／力 1700／根 1300／智 1700'
 		},
 		oikomi: {
 			verdict: '可以玩', why: '首選北方飛翔［舞會衣裝］。',
@@ -113,7 +113,7 @@ export const plan: Plan = {
 				[30109, '自由', '補因子：「加速度」'],
 				[30116, '自由', '補因子：「滑流」「良好場地○」「同理心」']
 			],
-			stats: '速 2150／耐 1090／力 1700／根 1300／智 1700'
+			stats: '速 2150／耐 1160／力 1700／根 1300／智 1700'
 		}
 	},
 	chars: [
@@ -122,20 +122,20 @@ export const plan: Plan = {
 		{ name: '北方飛翔', look: 'Looking Fly!', style: 'nige', tier: 'A', date: '2025-09-21', own: 'Shining Runway', evo: ['內心永遠閃亮！', 'Enjoy the Flight'], why: '固有：第 2～5 名，最終彎道提速。' },
 		{ name: '大德太陽', look: 'Fun☆Fun☆派對夜', style: 'nige', tier: 'A', date: '2024-05-24', own: '嗨起來嗨起來把手都舉高！', evo: ['真的超嗨的啦！', '總之大鬧一場～！'], why: '固有：第 1～5 名，中盤後半提速。' },
 		{ name: '大樹快車', look: '野性邊境', style: 'nige', tier: 'A', date: '2022-06-27', own: 'VICTORY SHOT！', evo: ['瞄準射擊喔！', 'Frontier Spirit'], why: '固有：第 3～4 名，彎道上加速。' },
-		{ name: '大樹快車', look: 'Baa Baa Patisserie', style: 'senkou', tier: 'SS', need: [1060, 1170, 55, 200], date: '2027-05-30', own: 'Have S\'more Love!', evo: ['飛奔而出Sheepy！', 'Sheep Stampede!'], why: '固有：第 2～6 名，序盤提速。' },
-		{ name: '北方飛翔', look: 'Looking Fly!', style: 'senkou', tier: 'S', need: [1060, 1170, 55, 200], date: '2025-09-21', own: 'Shining Runway', evo: ['內心永遠閃亮！', 'Enjoy the Flight'], why: '固有：第 2～5 名，最終彎道提速。' },
-		{ name: '泡泡糖小子', look: '曉光', style: 'senkou', tier: 'S', need: [1060, 1170, 55, 200], date: '2027-05-08', own: '撥開晨霧、手握朝陽', evo: ['占據優勢', '鋒芒四射的風雲人物'], why: '固有：終盤提速。' },
-		{ name: '小栗帽', look: '灰髮灰姑娘', style: 'senkou', tier: 'S', need: [1060, 1170, 55, 200], date: '2027-04-10', own: '灰色光跡：灰髮灰姑娘', evo: ['不滅之炎', '灰色怪物'], why: '固有：第 2～6 名，跑完 45% 後提速。' },
-		{ name: '泡泡糖小子', look: 'POPPING!', style: 'senkou', tier: 'A', need: [1060, 1170, 55, 200], date: '2026-02-13', own: '先驅拓夢，實現的半途', evo: ['俊傑的餘裕', '初陣花道'], why: '固有：第 1～5 名，中盤後半提速。' },
+		{ name: '大樹快車', look: 'Baa Baa Patisserie', style: 'senkou', tier: 'SS', need: [1420, 1650, 130, 455], date: '2027-05-30', own: 'Have S\'more Love!', evo: ['飛奔而出Sheepy！', 'Sheep Stampede!'], why: '固有：第 2～6 名，序盤提速。' },
+		{ name: '北方飛翔', look: 'Looking Fly!', style: 'senkou', tier: 'S', need: [1420, 1650, 130, 455], date: '2025-09-21', own: 'Shining Runway', evo: ['內心永遠閃亮！', 'Enjoy the Flight'], why: '固有：第 2～5 名，最終彎道提速。' },
+		{ name: '泡泡糖小子', look: '曉光', style: 'senkou', tier: 'S', need: [1420, 1650, 130, 455], date: '2027-05-08', own: '撥開晨霧、手握朝陽', evo: ['占據優勢', '鋒芒四射的風雲人物'], why: '固有：終盤提速。' },
+		{ name: '小栗帽', look: '灰髮灰姑娘', style: 'senkou', tier: 'S', need: [1420, 1650, 130, 455], date: '2027-04-10', own: '灰色光跡：灰髮灰姑娘', evo: ['不滅之炎', '灰色怪物'], why: '固有：第 2～6 名，跑完 45% 後提速。' },
+		{ name: '泡泡糖小子', look: 'POPPING!', style: 'senkou', tier: 'A', need: [1420, 1650, 130, 455], date: '2026-02-13', own: '先驅拓夢，實現的半途', evo: ['俊傑的餘裕', '初陣花道'], why: '固有：第 1～5 名，中盤後半提速。' },
 		{ name: '放聲歡呼', look: '微笑哩有我的路！', style: 'sasi', tier: 'SS', date: '2026-07-12', own: '¡Qué alegría!', evo: ['盡全力上哩！！', '響徹萬哩的歡呼聲'], why: '固有：賽程過半提速。' },
 		{ name: '愛如往昔', look: '緋念誓衣', style: 'sasi', tier: 'S', date: '2026-12-27', own: '緋紅百合的激昂', evo: ['赫色胎動', '被喚醒的願望'], why: '固有：終盤彎道提速加加速。' },
 		{ name: '第一紅寶', look: 'Flowing Blue', style: 'sasi', tier: 'A', date: '2025-07-31', own: '蒼炎', evo: ['霹靂閃電', '直至化作灰燼'], why: '固有：第 4～8 名，跑完 45% 後提速。' },
-		{ name: '黃金城市', look: 'Boho Flare', style: 'sasi', tier: 'B', date: '2026-10-29', own: 'Silent Sunset Gold', evo: ['Wild Runway', '金黃色的熱浪'], why: '固有：跑完 40% 後提速。' },
+		{ name: '黃金城市', look: 'Boho Flare', style: 'sasi', tier: 'B', need: [1120, 1210, 60, 200], date: '2026-10-29', own: 'Silent Sunset Gold', evo: ['Wild Runway', '金黃色的熱浪'], why: '固有：跑完 40% 後提速。' },
 		{ name: '北方飛翔', look: '水色一閃', style: 'oikomi', tier: 'S', date: '2027-07-28', own: '閃耀華麗的Arrow line', evo: ['流暢急追', '春風奔馳於蒼穹'], why: '固有：第 4 名以後，賽程過半提速。' },
-		{ name: '放聲歡呼', look: '微笑哩有我的路！', style: 'oikomi', tier: 'S', need: [1040, 1125, 55, 185], date: '2026-07-12', own: '¡Qué alegría!', evo: ['盡全力上哩！！', '響徹萬哩的歡呼聲'], why: '固有：賽程過半提速。不能帶本人的支援卡，要換掉。' },
+		{ name: '放聲歡呼', look: '微笑哩有我的路！', style: 'oikomi', tier: 'S', need: [1120, 1205, 55, 195], date: '2026-07-12', own: '¡Qué alegría!', evo: ['盡全力上哩！！', '響徹萬哩的歡呼聲'], why: '固有：賽程過半提速。不能帶本人的支援卡，要換掉。' },
 		{ name: '迷人景致', look: 'Heroína Inocente', style: 'oikomi', tier: 'A', date: '2027-03-19', own: 'To Our Vista', evo: ['兩人的約定抵達之時', '真誠的光輝'], why: '固有：第 4 名以後，賽程過半提速。' },
 		{ name: '谷水琴蕾', look: 'With a Twist', style: 'oikomi', tier: 'B', date: '2026-08-01', own: '深淵的舞蹈謬斯', evo: ['阿瑞斯的進攻', '阿提米絲之箭'], why: '固有：第 5 名以後，終盤提速。' },
-		{ name: '杜蘭達爾', look: 'Chevalier fidèle', style: 'oikomi', tier: 'B', date: '2026-01-23', own: 'Lame de vent', evo: ['忠誠的韋蘭迪夫', '吹響角笛的轟雷'], why: '固有：要超車，終盤提速。' }
+		{ name: '杜蘭達爾', look: 'Chevalier fidèle', style: 'oikomi', tier: 'B', need: [1140, 1270, 90, 230], date: '2026-01-23', own: 'Lame de vent', evo: ['忠誠的韋蘭迪夫', '吹響角笛的轟雷'], why: '固有：要超車，終盤提速。' }
 	],
 	accel: '0.6～0.8',
 	accels: {
@@ -144,9 +144,9 @@ export const plan: Plan = {
 		sasi: [2.34, 3.99, 5.17, 5.89, 6.38],
 		oikomi: [2.4, 4.08, 5.31, 6.05, 6.55]
 	},
-	stats: [['速度', '2150'], ['耐力（全程追比）', '逃 1460、先 1180、差 1060、追 1090'], ['力量', '1700'], ['意志力', '1300'], ['智力', '1700'], ['距離適性', 'S']],
+	stats: [['速度', '2150'], ['耐力（全程追比）', '逃 1800、先 1675、差 1205、追 1160'], ['力量', '1700'], ['意志力', '1300'], ['智力', '1700'], ['距離適性', 'S']],
 	tables: [
-		{ title: '耐力要多少', head: ['腳質', '不進溫存', '全程追比', '一個白回抵', '一個金回抵'], rows: [['逃', '1260', '1460', '115', '335'], ['先', '1080', '1180', '55', '200'], ['差', '980', '1060', '50', '180'], ['追', '1000', '1090', '55', '185']],
+		{ title: '耐力要多少', head: ['腳質', '不進溫存', '全程追比', '一個白回抵', '一個金回抵'], rows: [['逃', '1600', '1800', '125', '445'], ['先', '1440', '1675', '130', '455'], ['差', '1120', '1205', '55', '195'], ['追', '1080', '1160', '55', '190']],
 			notes: [] }
 	],
 	team: ['<b>先馬流：</b>大逃馬一隻＋先馬一隻＋任一隻主力。', '<b>後段流：</b>先馬一隻＋差、追兩隻。', '<b>省力：</b>差馬一隻＋兩隻輔助。'],

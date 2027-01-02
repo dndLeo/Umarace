@@ -39,7 +39,7 @@
 - `python -X utf8 tools/roster.py`、`python -X utf8 tools/thumbs.py <資源索引.db> <遊戲的 dat 資料夾>`：更新「技能配置推薦」頁的角色清單（`data/roster.json`）和小圖（`data/thumbs/`），有新角色、新卡時跑
 - `python -X utf8 tools/icons.py <資源索引.db> <遊戲 dat 資料夾>`：從台服遊戲檔取出角色頭像、支援卡縮圖，存到 `data/icons/`。新增角色或換卡後先打包、跑這個、再打包；少圖時打包會提醒
 - `node tools/pt.mjs`：模擬整場育成（無人島、溫泉鄉、Dreams、特雷森軒、駿大祭），算每隻推薦角色用自己的卡組（滿凸）期望拿到多少總 PT，存到 `data/pt.json`（約 2 分鐘，`ONLY=無人島` 只算一個劇本）。前提是每次評價會都大好評、每回合選 PT 最多的行動。公式與數值參照 [mee1080/umasim](https://github.com/mee1080/umasim) 和 [BWIKI 無人島劇本](https://wiki.biligame.com/umamusume/%E6%97%A0%E4%BA%BA%E5%B2%9B%E5%89%A7%E6%9C%AC%E7%AE%80%E4%BB%8B)，程式自行重寫。
-- `node tools/stamina.mjs <場次>`：試算每隻馬要多少耐力、一個白回和金回抵多少，能力值和場地讀攻略的。加 `WRITE=1` 直接寫進攻略檔（耐力目標、耐力表、換過卡的馬的 `need`），加 `BRIEF=1` 只算這些。超過劇本上限（`src/deck.ts` 的 `SCENARIO`）時自動寫成「上限＋還要幾個金回」
+- `node tools/stamina.mjs <場次>`：試算每隻馬要多少耐力、一個白回和金回抵多少，能力值和場地讀攻略的。加 `WRITE=1` 直接寫進攻略檔（耐力目標、耐力表、換過卡或點的耗體力技不一樣的馬的 `need`），加 `BRIEF=1` 只算這些。會扣自己體力的技能照 `data/order.json` 有點的算，所以要在 `order.mjs` 之後跑。超過劇本上限（`src/deck.ts` 的 `SCENARIO`）時自動寫成「上限＋還要幾個金回」
 - `node tools/accel.mjs <場次>`：加速合計快幾馬身，加 `WRITE=1` 寫進攻略的 `accels`
 - `data/fresh.json` 記著身距、耐力、加速表是用哪一版程式和資料算的（`tools/fresh.mjs`），過期時打包會提醒要跑什麼
 - `node tools/green.mjs cm40 senkou`：列出這場會發動的綠技最多的支援卡

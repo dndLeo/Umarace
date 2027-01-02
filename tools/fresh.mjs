@@ -14,8 +14,16 @@ let data; const source = () => data ??= { courses: read('data/courses.json'), sk
 /** data/results 的一條賽道 */
 export const resultSign = c => hash([codeOf(), source().skills, source().courses[c]]);
 const main = q => q.deck.filter(x => x[1] != '替換').map(x => x[0]), styles = e => Object.entries(e.plan.styles).filter(x => x[1].deck);
-/** 耐力表：能力值、場地、卡組（含換過卡的馬）；order＝data/order.json */
-export const staminaSign = (e, order) => hash([codeOf('tools/stamina.mjs'), source().courses[e.course], e.ground, styles(e).map(([st, q]) => [st, statsOf(e, st), main(q), (order[e.id + st] ?? []).filter(x => x.swap.length).map(x => [x.name, x.look, x.deck])])]);
+let costly; const drainIds = () => costly ??= new Set(Object.entries(read('data/skills.json')).filter(([, s]) => s.alternatives.some(a => a.effects.some(x => x.type == 9 && x.target == 1 && x.modifier < 0))).map(x => x[0]));
+/** 這隻馬的推薦順序裡會扣自己體力的技能；同系列只會發動最高階，金技（尾數小的）優先。x＝data/order.json 的一筆 */
+export const drainsOf = x => { const ids = x.take.map(t => t[0]).filter(i => drainIds().has(i)).sort(); return ids.filter((i, n) => i.length != 6 || !ids.slice(0, n).some(j => j.length == 6 && j.slice(0, 5) == i.slice(0, 5))); };
+/** 一種腳質的耗體力技：base＝耐力表那一列用的（最多馬點的那組，沒換卡的優先）；own＝換過卡或點的不一樣、要另外算耐力的馬 */
+export function drainPlan(list = []) {
+  const tally = new Map(), fix = list.filter(x => !x.swap.length); for (const x of fix.length ? fix : list) { const k = drainsOf(x).join(); tally.set(k, (tally.get(k) ?? 0) + 1); }
+  const key = [...tally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''; return { base: key ? key.split(',') : [], own: list.filter(x => x.swap.length || drainsOf(x).join() != key) };
+}
+/** 耐力表：能力值、場地、卡組、耗體力技（含另外算的馬）；order＝data/order.json */
+export const staminaSign = (e, order) => hash([codeOf('tools/stamina.mjs'), source().courses[e.course], e.ground, styles(e).map(([st, q]) => [st, statsOf(e, st), main(q), drainPlan(order[e.id + st]).base, drainPlan(order[e.id + st]).own.map(x => [x.name, x.look, x.deck, drainsOf(x)])])]);
 /** 加速合計表 */
 export const accelSign = e => hash([codeOf('tools/accel.mjs'), source().courses[e.course], e.ground, styles(e).map(([st]) => statsOf(e, st))]);
 export const load = () => fs.existsSync(FILE) ? read(FILE) : { results: {}, stamina: {}, accel: {} };

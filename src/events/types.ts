@@ -1,7 +1,7 @@
 // 攻略資料格式。技能一律寫台服名稱，身距數字由程式帶入；打包時會檢查每個名稱都查得到。
 export type Pick = [string, string?];          // [技能名, 說明]
 export type Style = 'nige' | 'senkou' | 'sasi' | 'oikomi';
-export type Char = { name: string, look: string, style: Style, tier: string, date: string, why: string, own?: string, evo?: string[], /** 換過卡的馬才寫：[不進溫存, 全程追比, 一個白回抵, 一個金回抵]，照 tools/stamina.mjs 最後印的填；超過劇本上限時寫「1800＋1 個金回」 */ need?: [number | string, number | string, number, number] };
+export type Char = { name: string, look: string, style: Style, tier: string, date: string, why: string, own?: string, evo?: string[], /** 換過卡、或點的耗體力技和其他馬不一樣的才寫：[不進溫存, 全程追比, 一個白回抵, 一個金回抵]，由 tools/stamina.mjs 寫入；超過劇本上限時寫「1800＋1 個金回」 */ need?: [number | string, number | string, number, number] };
 /** 支援卡：[卡片ID, 分級, 理由, 二選一時指定要選的技能?]；沒指定就由程式挑身距最高的。名稱、上線日、給什麼技能由打包時帶入 */
 export type Use = '必備' | '優先' | '自由' | '替換';
 export type CardPick = [number, Use, string, string?];

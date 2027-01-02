@@ -1,13 +1,17 @@
 // 算一場要多少耐力、追比和全速衝刺差幾身。能力值、場地讀攻略的
 // 用法：node tools/stamina.mjs <場次> 只印；WRITE=1 直接把耐力目標、耐力表、換過卡的馬的 need 寫進攻略；BRIEF=1 只算要寫進攻略的；後面可接 [速 力 根 智] 試別組能力值
 // 技能用攻略裡的戰馬卡組（styles[腳質].deck，不含「替換」），假設全部發動；卡組給的回復技也照實際回復量算
-import { build } from 'esbuild'; import fs from 'node:fs'; import { statsOf, staminaSign, save, editEvent, swapOnce } from './fresh.mjs';
+// 會扣自己體力的技能只算推薦順序（data/order.json）裡有點的，不管從卡片、自帶還是因子拿，所以要在 tools/order.mjs 之後跑
+import { build } from 'esbuild'; import fs from 'node:fs'; import { statsOf, staminaSign, save, editEvent, swapOnce, drainsOf, drainPlan } from './fresh.mjs';
 await build({ stdin: { contents: `export { Bench, STYLES, PREPARED, spread, contestRate } from './src/core'; export { GameHpPolicy, NoopHpPolicy } from './engine/HpPolicy'; export { RaceSolver } from './engine/RaceSolver'; export { Region } from './engine/Region'; export { getParser } from './engine/ConditionParser'; export { buildBaseStats, buildAdjustedStats, buildSkillData, conditionsWithActivateCountsAsRandom, Perspective } from './engine/RaceSolverBuilder'; export * from './src/skillinfo'; export { wisCoef } from './src/wis'; export { pool, gainOf, settleWar, wants, scenarioOf } from './src/deck'; export { EVENTS } from './src/events'; export { default as skills } from './data/skills.json'; export { default as cards } from './data/cards.json';`, resolveDir: '.' }, bundle: true, format: 'esm', outfile: `node_modules/.cache/stamina-${process.pid}.mjs`, logLevel: 'error' });
 const { scenarioOf, contestRate, Bench, STYLES, PREPARED, spread, GameHpPolicy, NoopHpPolicy, RaceSolver, getParser, buildBaseStats, buildAdjustedStats, buildSkillData, conditionsWithActivateCountsAsRandom, infoOf, pool, gainOf, settleWar, wants, EVENTS, skills, cards, wisCoef } = await import(`../node_modules/.cache/stamina-${process.pid}.mjs`).finally(() => fs.rmSync(`node_modules/.cache/stamina-${process.pid}.mjs`));
 const [ev, ...rest] = process.argv.slice(2), e = EVENTS.find(x => x.id == ev), GROUND = e.ground || 1, statOf = st => { const s = statsOf(e, st); return rest.length == 4 ? Object.fromEntries(['speed', 'power', 'guts', 'wisdom'].map((k, i) => [k, +rest[i]])) : s; };
+// 「可疑的作戰」扣多少看運氣：六成不扣、三成扣 2%、一成扣 4%（資料寫的 100% 只是底數），照 2% 算
+skills['202032'].alternatives[0].effects.find(x => x.type == 9).modifier = -200;
 const DT = 1 / 15, MID = { int32: () => 0x80000000, random: () => 0.5, uniform: n => Math.floor(n / 2) }, NAME = { nige: '逃', senkou: '先', sasi: '差', oikomi: '追' };
 const parser = getParser(conditionsWithActivateCountsAsRandom), info = infoOf(skills, PREPARED), res = JSON.parse(fs.readFileSync(`data/results/${e.course}.json`)), benches = {}, pools = {}, settled = {};
-let swapped = null; // 算換過卡的馬時，改用牠的六張
+const order = JSON.parse(fs.readFileSync('data/order.json')); let swapped = null, drains = null; // 算另外算的馬時，改用牠的六張和牠點的耗體力技
+const costs = id => skills[id].alternatives.some(a => a.effects.some(x => x.type == 9 && x.target == 1 && x.modifier < 0)), got = st => [...pool(main(st), mine(st), info, gains(st)).map(x => x.id).filter(id => !costs(id)), ...(drains ?? drainPlan(order[e.id + st]).base)];
 const main = st => swapped ?? (e.plan?.styles[st].deck ?? []).filter(x => x[1] != '替換').map(x => x[0]);
 // 二選一的事件只算選的那邊
 const gains = st => gainOf(info, id => res[st][id] && { b: res[st][id][0], lo: 0, hi: 0 }, e, st), mine = st => settled[st] ??= settleWar(main(st), cards, info, gains(st), wants(e.plan?.styles[st].deck)).cards;
@@ -20,7 +24,7 @@ const clone = o => Object.assign(Object.create(Object.getPrototypeOf(o)), o);
 function race(st, o) {
   const b = benches[st] ??= new Bench(e.course, st), D = b.course.distance, k = STYLES[st], mood = o.mood ?? 2, aim = statOf(st), wisdom = aim.wisdom, G = o.guts ?? aim.guts, P = o.power ?? aim.power;
   const base = buildBaseStats({ speed: o.speed ?? aim.speed, stamina: o.stamina, power: P, guts: G, wisdom, strategy: k, distanceAptitude: 'S', surfaceAptitude: 'A', strategyAptitude: 'A' }, mood), horse = buildAdjustedStats(base, b.course, GROUND);
-  const own = o.deck === false ? [] : pools[st] ??= pool(main(st), mine(st), info, gains(st)).map(x => x.id);
+  const own = o.deck === false ? [] : pools[st] ??= got(st);
   const ids = o.white ? [...new Set([...own, ...heals(st)])] : own;
   const pending = ids.flatMap(id => buildSkillData(base, b.params, b.course, b.whole, parser, id, 1).filter(x => x.regions[0].start < 9999).map(x => { const r = spread(x.samplePolicy, x.regions); return { skillId: id, perspective: x.perspective, rarity: x.rarity, extraCondition: x.extraCondition, effects: x.effects.map(clone), trigger: r[Math.floor(r.length / 2)] }; }));
   const hp = new GameHpPolicy(b.course, GROUND, MID), pick = hp.getLastSpurtPair.bind(hp); let full = null, share = 1;
@@ -80,10 +84,10 @@ const trade = (st, who) => {
   console.log(`${NAME[st]}${who} 不進溫存 ${out[0]}｜追比全程 ${out[1]}｜一個白回抵 ${out[2]}、一個金回抵 ${out[3]}`); return out;
 };
 const need4 = Object.fromEntries(Object.keys(NAME).map(st => [st, trade(st, '')]));
-// 換過卡的馬（data/order.json 的 swap）各算一次，寫在攻略 chars 的 need
-const order = JSON.parse(fs.readFileSync('data/order.json')), swaps = [], same = {};
-for (const st of Object.keys(NAME)) for (const x of order[e.id + st] ?? []) if (x.swap.length) {
-  swapped = x.deck; delete pools[st]; delete settled[st]; swaps.push([st, x.name, x.look, same[st + [...x.deck].sort()] ??= trade(st, ` ${x.name}`)]);   // 同一副卡只算一次
+// 換過卡（data/order.json 的 swap）或點的耗體力技不一樣的馬各算一次，寫在攻略 chars 的 need
+const swaps = [], same = {};
+for (const st of Object.keys(NAME)) for (const x of drainPlan(order[e.id + st]).own) {
+  swapped = x.deck; drains = drainsOf(x); delete pools[st]; delete settled[st]; swaps.push([st, x.name, x.look, same[st + [...x.deck].sort() + '|' + drains] ??= trade(st, ` ${x.name}`)]);   // 同一副卡、同一組技能只算一次
 }
 if (process.env.WRITE) {
   if (rest.length) throw new Error('試別組能力值時不能寫進攻略');
@@ -95,7 +99,7 @@ if (process.env.WRITE) {
     t = t.replace(/(<b>全程追比要的耐力：<\/b>)[^'。]*/, (_, a) => a + Object.keys(NAME).map(st => `${NAME[st]} ${need4[st][1]}`).join('、'));
     t = swapOnce(t, /(title: '耐力要多少', head: \[[^\]]*\], rows: )\[\[.*?\]\]/, (_, a) => `${a}[${Object.keys(NAME).map(st => `['${NAME[st]}', ${need4[st].map(v => `'${v}'`).join(', ')}]`).join(', ')}]`);
     t = t.replace(/(\n\t\t\{ name: [^\n]*?), need: \[[^\]]*\]/g, '$1');
-    for (const [st, name, look, v] of swaps) t = swapOnce(t, new RegExp(`(\\n\\t\\t\\{ name: '${esc(name)}', look: '${esc(look).replaceAll("'", "\\\\'")}', style: '${st}', tier: '[^']*')`), (_, a) => `${a}, need: [${v.map(q).join(', ')}]`);
+    for (const [st, name, look, v] of swaps) t = swapOnce(t, new RegExp(`(\\n\\t\\t\\{ name: '${esc(name)}', look: (?:'${esc(look).replaceAll("'", "\\\\'")}'|"${esc(look)}"), style: '${st}', tier: '[^']*')`), (_, a) => `${a}, need: [${v.map(q).join(', ')}]`);
     return t;
   });
   save('stamina', [[e.id, staminaSign(e, order)]]); console.log('已寫進', e.id);
