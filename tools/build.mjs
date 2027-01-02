@@ -5,11 +5,12 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { jobs } from './order.mjs';
+import { curseOf } from './curse.mjs';
 import { load, resultSign, staminaSign, accelSign, drainPlan } from './fresh.mjs';
 const read = f => fs.readFileSync(f, 'utf8'), write = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
 const courses = JSON.parse(read('data/courses.json')), results = Object.fromEntries(Object.keys(courses).map(c => [c, read(`data/results/${c}.json`)]));
 
-await build({ stdin: { contents: `export { PREPARED } from './src/core'; export * from './src/skillinfo'; export * from './src/title'; export * from './src/pack'; export { EVENTS } from './src/events'; export * from './src/deck'; export { seats, passes, reachable } from './src/fits'; export { default as cards } from './data/cards.json'; export { default as chars } from './data/chars.json'; export { default as skills } from './data/skills.json';`, resolveDir: '.' }, bundle: true, format: 'esm', outfile: 'node_modules/.cache/info.mjs', logLevel: 'error' });
+await build({ stdin: { contents: `export { PREPARED, Bench, SKILLS } from './src/core'; export { CURSERS } from './src/events/curse'; export * from './src/skillinfo'; export * from './src/title'; export * from './src/pack'; export { EVENTS } from './src/events'; export * from './src/deck'; export { seats, passes, reachable, rankRange } from './src/fits'; export { default as cards } from './data/cards.json'; export { default as chars } from './data/chars.json'; export { default as skills } from './data/skills.json';`, resolveDir: '.' }, bundle: true, format: 'esm', outfile: 'node_modules/.cache/info.mjs', logLevel: 'error' });
 const info = await import('../node_modules/.cache/info.mjs'), { PREPARED, infoOf, titleOf, altsOf, skills, pack, unpack, KEYS, EVENTS, cards, chars, pool, settleWar, settleStud, wants, gaps, sources, gainOf, isoDay, tiers, OFF, TYPE, usable, greens, scenarioOf, gives, startIds, reachable, PLAN } = info;
 const ids = Object.keys(PREPARED), packed = {};
 for (const [c, text] of Object.entries(results)) {
@@ -175,7 +176,10 @@ for (const e of EVENTS) for (const [st, q] of Object.entries(e.plan?.styles ?? {
 // 推薦角色的頭像：網站版分開放，單檔版直接塞進去
 const icons = JSON.parse(read('data/icons.json'));
 for (const e of EVENTS) for (const c of e.plan?.chars ?? []) if (!icons[`${c.name}|${c.look}`]) console.warn('沒有頭像，請跑 tools/icons.py', e.id, c.name, c.look);
-const used = [...new Set([...Object.values(decks).flatMap(d => Object.keys(d.cards).map(Number)), ...Object.values(order).flat().flatMap(x => x.deck.map(y => y[0]))])].sort(), blank = used.filter(c => !icons[c]);
+// 咒馬：禁止降速技的場次不列
+const curses = Object.fromEntries(EVENTS.filter(e => e.plan && !e.plan.noDebuff).map(e => [e.id, curseOf(info, e, JSON.parse(results[e.course]), courses[e.course])]));
+for (const k of new Set(Object.values(curses).flat().map(c => `${c.name}|${c.look}`))) if (!icons[k]) console.warn('沒有頭像，請跑 tools/icons.py', k);
+const used = [...new Set([...Object.values(curses).flat().flatMap(x => x.deck.map(y => y[0])), ...Object.values(decks).flatMap(d => Object.keys(d.cards).map(Number)), ...Object.values(order).flat().flatMap(x => x.deck.map(y => y[0]))])].sort(), blank = used.filter(c => !icons[c]);
 write('node_modules/.cache/cards-used.json', JSON.stringify(used));
 if (blank.length) console.warn('沒有卡圖，請跑 tools/icons.py 再打包', blank.join(' '));
 if (old.size) console.warn('技能順序過期，請跑 node tools/order.mjs', [...old].join(' '));
@@ -200,7 +204,7 @@ const version = createHash('sha1').update(Object.values(files).join('')).digest(
 const slim = Object.fromEntries(Object.entries(courses).map(([k, { courseSetStatus, ...c }]) => [k, { ...c, courseSetStatus, straights: c.straights.slice(-1) }]));
 const bundle = (source, icon, define = {}) => build({
   entryPoints: ['src/main.ts'], bundle: true, minify: true, format: 'iife', target: 'es2021', charset: 'utf8', write: false, define, logLevel: 'error', alias: { '@source': `./src/source-${source}.ts` },
-  plugins: [{ name: 'courses', setup(b) { b.onResolve({ filter: /^virtual:/ }, a => ({ path: a.path.slice(8), namespace: 'v' })); b.onLoad({ filter: /.*/, namespace: 'v' }, a => ({ contents: JSON.stringify({ courses: slim, decks, order, icons: Object.fromEntries(Object.entries(icons).map(([k, i]) => [k, icon(i)])) }[a.path]), loader: 'json' })); } }]
+  plugins: [{ name: 'courses', setup(b) { b.onResolve({ filter: /^virtual:/ }, a => ({ path: a.path.slice(8), namespace: 'v' })); b.onLoad({ filter: /.*/, namespace: 'v' }, a => ({ contents: JSON.stringify({ courses: slim, decks, order, curses, icons: Object.fromEntries(Object.entries(icons).map(([k, i]) => [k, icon(i)])) }[a.path]), loader: 'json' })); } }]
 }).then(r => r.outputFiles[0].text);
 const page = (js, head = '') => read('src/index.html').replace('/*CSS*/', () => read('src/style.css')).replace('<!--JS-->', () => js).replace('</head>', () => head + '</head>');
 

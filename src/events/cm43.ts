@@ -117,8 +117,8 @@ export const plan: Plan = {
 		}
 	},
 	chars: [
-		{ name: '目白善信', look: '飽含真心的馴鹿', style: 'nige', tier: 'A', date: '2025-04-03', own: 'jingle all the way', evo: ['北風一蹴', '聖誕☆快樂↑派對'], why: '固有：第 1 名，跑完 40% 後提速加加速。' },
-		{ name: '神業', look: 'Miracle Author', style: 'nige', tier: 'A', date: '2027-05-19', own: '想像×創造＝∞', evo: ['精進提升！', '緊急再版'], why: '固有：第 1～6 名，中盤前半提速。' },
+		{ name: '目白善信', look: '飽含真心的馴鹿', style: 'nige', tier: 'A', big: [['1800＋2 個金回', '1800＋2 個金回', 160, 540], ['1800＋6 個金回', '1800＋6 個金回', 120, 450]], date: '2025-04-03', own: 'jingle all the way', evo: ['北風一蹴', '聖誕☆快樂↑派對'], why: '固有：第 1 名，跑完 40% 後提速加加速。' },
+		{ name: '神業', look: 'Miracle Author', style: 'nige', tier: 'A', big: [['1800＋2 個金回', '1800＋2 個金回', 160, 540], ['1800＋6 個金回', '1800＋6 個金回', 120, 450]], date: '2027-05-19', own: '想像×創造＝∞', evo: ['精進提升！', '緊急再版'], why: '固有：第 1～6 名，中盤前半提速。' },
 		{ name: '北部玄駒', look: '償願謝幕之花', style: 'nige', tier: 'B', date: '2025-05-01', own: '成為大家的我！', evo: ['吉兆驚天！臥龍勇往', '飛越萬里嘿呀！'], why: '固有：第 1～5 名，中盤以前提速。' },
 		{ name: '重砲', look: '搖滾☆MewMeow', style: 'nige', tier: 'B', date: '2026-02-02', own: 'HOP STEP♪LOCK ON!', evo: ['順風☆先走一步囉', '駕駛艙魔術師'], why: '固有：第 1～3 名，要超車，提速。' },
 		{ name: '小栗帽', look: '灰髮灰姑娘', style: 'senkou', tier: 'SS', date: '2027-04-10', own: '灰色光跡：灰髮灰姑娘', evo: ['不滅之炎', '以妳的名字撼動天地'], why: '固有：第 2～6 名，跑完 45% 後提速。' },

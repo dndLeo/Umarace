@@ -117,10 +117,10 @@ export const plan: Plan = {
 		}
 	},
 	chars: [
-		{ name: '無聲鈴鹿', look: '無聲純真', style: 'nige', tier: 'S', date: '2022-06-27', own: '不會讓出領先的景色……！', evo: ['最大集中', '異次元逃亡者', '只屬於我的世界'], why: '固有：第 1 名，賽程過半提速。' },
+		{ name: '無聲鈴鹿', look: '無聲純真', style: 'nige', tier: 'S', big: [[1520, 1755, 135, 475], ['1800＋5 個金回', '1800＋5 個金回', 100, 360]], date: '2022-06-27', own: '不會讓出領先的景色……！', evo: ['最大集中', '異次元逃亡者', '只屬於我的世界'], why: '固有：第 1 名，賽程過半提速。' },
 		{ name: '極峰', look: 'Le beau sommet', style: 'nige', tier: 'A', date: '2026-09-13', own: 'Queen\'s Rebirth', evo: ['不屈不撓的女王', '「因為我是姊姊嘛」'], why: '固有：彎道上提速。' },
 		{ name: '北方飛翔', look: 'Looking Fly!', style: 'nige', tier: 'A', date: '2025-09-21', own: 'Shining Runway', evo: ['內心永遠閃亮！', 'Enjoy the Flight'], why: '固有：第 2～5 名，最終彎道提速。' },
-		{ name: '大德太陽', look: 'Fun☆Fun☆派對夜', style: 'nige', tier: 'A', date: '2024-05-24', own: '嗨起來嗨起來把手都舉高！', evo: ['真的超嗨的啦！', '總之大鬧一場～！'], why: '固有：第 1～5 名，中盤後半提速。' },
+		{ name: '大德太陽', look: 'Fun☆Fun☆派對夜', style: 'nige', tier: 'A', big: [[1520, 1755, 135, 475], ['1800＋5 個金回', '1800＋5 個金回', 100, 360]], date: '2024-05-24', own: '嗨起來嗨起來把手都舉高！', evo: ['真的超嗨的啦！', '總之大鬧一場～！'], why: '固有：第 1～5 名，中盤後半提速。' },
 		{ name: '大樹快車', look: '野性邊境', style: 'nige', tier: 'A', date: '2022-06-27', own: 'VICTORY SHOT！', evo: ['瞄準射擊喔！', 'Frontier Spirit'], why: '固有：第 3～4 名，彎道上加速。' },
 		{ name: '大樹快車', look: 'Baa Baa Patisserie', style: 'senkou', tier: 'SS', need: [1420, 1650, 130, 455], date: '2027-05-30', own: 'Have S\'more Love!', evo: ['飛奔而出Sheepy！', 'Sheep Stampede!'], why: '固有：第 2～6 名，序盤提速。' },
 		{ name: '北方飛翔', look: 'Looking Fly!', style: 'senkou', tier: 'S', need: [1420, 1650, 130, 455], date: '2025-09-21', own: 'Shining Runway', evo: ['內心永遠閃亮！', 'Enjoy the Flight'], why: '固有：第 2～5 名，最終彎道提速。' },

@@ -120,7 +120,7 @@ export const plan: Plan = {
 		{ name: '北部玄駒', look: '償願謝幕之花', style: 'nige', tier: 'B', date: '2025-05-01', own: '成為大家的我！', evo: ['吉兆驚天！臥龍勇往', '飛越萬里嘿呀！'], why: '固有：第 1～6 名，中盤以前提速。' },
 		{ name: '青雲天空', look: '小貓咪的晚宴', style: 'nige', tier: 'B', date: '2023-07-30', own: 'Do Ya Breakin!', evo: ['驚喜大成功～☆', '紀錄跑者'], why: '固有：第 1～2 名，終盤直線提速加加速。' },
 		{ name: '重砲', look: '搖滾☆MewMeow', style: 'nige', tier: 'B', need: ['1850＋4 個金回', '1850＋4 個金回', 150, 540], date: '2026-02-02', own: 'HOP STEP♪LOCK ON!', evo: ['順風☆先走一步囉', '駕駛艙魔術師'], why: '固有：第 1～3 名，要超車，提速。不能帶本人的支援卡，要換掉。' },
-		{ name: '神業', look: 'Miracle Author', style: 'nige', tier: 'B', need: ['1850＋4 個金回', '1850＋4 個金回', 145, 415], date: '2027-05-19', own: '想像×創造＝∞', evo: ['精進提升！', '緊急再版'], why: '固有：第 1～8 名，中盤前半提速。不能帶本人的支援卡，要換掉。' },
+		{ name: '神業', look: 'Miracle Author', style: 'nige', tier: 'B', need: ['1850＋4 個金回', '1850＋4 個金回', 145, 415], big: [['1850＋4 個金回', '1850＋4 個金回', 160, 505], ['1850＋7 個金回', '1850＋7 個金回', 140, 510]], date: '2027-05-19', own: '想像×創造＝∞', evo: ['精進提升！', '緊急再版'], why: '固有：第 1～8 名，中盤前半提速。不能帶本人的支援卡，要換掉。' },
 		{ name: '成田路', look: 'Celestial Road', style: 'senkou', tier: 'SS', need: ['1850＋3 個金回', '1850＋3 個金回', 160, 560], date: '2026-04-01', own: 'Joy to the World', evo: ['漆黑的夜路也由我來照亮！'], why: '固有：第 2～6 名，跑完 45% 後提速。' },
 		{ name: '魯道夫象徵', look: 'Adamant Sovereign', style: 'senkou', tier: 'S', need: ['1850＋3 個金回', '1850＋3 個金回', 160, 560], date: '2028-01-28', own: '固有［Adamant Sovereign］', evo: ['氣勢如虹（魯道夫象徵進化）', '極盡熾烈（魯道夫象徵進化）'], why: '固有：第 1～8 名，終盤提速加加速。' },
 		{ name: '神威啟示', look: "Fate's Chosen Star", style: 'senkou', tier: 'A', need: ['1850＋3 個金回', '1850＋3 個金回', 160, 560], date: '2027-12-22', own: '發光！爆炸吧！超新星爆發！', evo: ['星奔光天', '久遠的天際'], why: '固有：賽程過半提速，衝刺時再加速。' },

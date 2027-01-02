@@ -119,8 +119,8 @@ export const plan: Plan = {
 	},
 	chars: [
 		{ name: '青雲天空', look: '岸邊的善變亮橙', style: 'nige', tier: 'A', date: '2027-11-27', own: '放鬆心情委身海風吧', evo: ['優閒度過假期♪', '夏風領跑者'], why: '固有：中盤提速，衝刺時再加速。' },
-		{ name: '葛城榮主', look: '雅號．墨龍', style: 'nige', tier: 'B', date: '2026-04-30', evo: ['伏龍覺醒', '身披曙光'], why: '依日服同場評級。' },
-		{ name: '神業', look: 'Miracle Author', style: 'nige', tier: 'B', date: '2027-05-19', own: '想像×創造＝∞', evo: ['精進提升！', '緊急再版'], why: '固有：第 1～6 名，中盤前半提速。' },
+		{ name: '葛城榮主', look: '雅號．墨龍', style: 'nige', tier: 'B', big: [['1800＋3 個金回', '1800＋3 個金回', 140, 500], ['1800＋7 個金回', '1800＋7 個金回', 110, 410]], date: '2026-04-30', evo: ['伏龍覺醒', '身披曙光'], why: '依日服同場評級。' },
+		{ name: '神業', look: 'Miracle Author', style: 'nige', tier: 'B', big: [['1800＋3 個金回', '1800＋3 個金回', 140, 500], ['1800＋7 個金回', '1800＋7 個金回', 110, 410]], date: '2027-05-19', own: '想像×創造＝∞', evo: ['精進提升！', '緊急再版'], why: '固有：第 1～6 名，中盤前半提速。' },
 		{ name: '杏目', look: 'The Changer', style: 'senkou', tier: 'SS', date: '2027-06-24', own: 'Peerless Heroine', evo: ['The Next Phase', '篤定的勝利'], why: '固有：第 1～5 名，中盤提速。' },
 		{ name: '神威啟示', look: "Fate's Chosen Star", style: 'senkou', tier: 'S', date: '2027-12-22', own: '發光！爆炸吧！超新星爆發！', evo: ['星奔光天', '天意的彼端'], why: '固有：賽程過半提速，衝刺時再加速。' },
 		{ name: '神鷹', look: '神鷹☆Número 1', style: 'senkou', tier: 'S', date: '2022-06-27', own: '勝利者☆飛身撲', evo: ['鷹之眼', '游刃有餘的表現', '怪鳥翱翔'], why: '固有：第 1～2 名，最終直線提速加加速。' },

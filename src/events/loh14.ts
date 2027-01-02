@@ -118,7 +118,7 @@ export const plan: Plan = {
 	chars: [
 		{ name: '丸善斯基', look: '祈福祝賀的神速天女', style: 'nige', tier: 'A', need: [1160, 1285, 95, 230], date: '2026-05-14', own: '神力顯靈超讚神諭', evo: ['天女羽衣', '神薙舞蹈'], why: '固有：第 1～4 名，要超車，中盤前半提速。' },
 		{ name: '艾尼風神', look: 'MELTY GIFT', style: 'nige', tier: 'A', date: '2024-06-03', own: '清新☆待客', evo: ['點餐內容完美掌握！', '華麗出餐'], why: '固有：第 1～4 名，中盤前半提速。' },
-		{ name: '大德太陽', look: 'Fun☆Fun☆派對夜', style: 'nige', tier: 'A', need: [1160, 1285, 95, 230], date: '2024-05-24', own: '嗨起來嗨起來把手都舉高！', evo: ['真的超嗨的啦！', '總之大鬧一場～！'], why: '固有：第 1～6 名，中盤後半提速。' },
+		{ name: '大德太陽', look: 'Fun☆Fun☆派對夜', style: 'nige', tier: 'A', need: [1160, 1285, 95, 230], big: [[1060, 1165, 55, 195], ['1800＋4 個金回', '1800＋4 個金回', 95, 345]], date: '2024-05-24', own: '嗨起來嗨起來把手都舉高！', evo: ['真的超嗨的啦！', '總之大鬧一場～！'], why: '固有：第 1～6 名，中盤後半提速。' },
 		{ name: '極峰', look: 'Le beau sommet', style: 'nige', tier: 'A', need: [1160, 1285, 95, 230], date: '2026-09-13', own: 'Queen\'s Rebirth', evo: ['不屈不撓的女王', '「因為我是姊姊嘛」'], why: '固有：彎道上提速。' },
 		{ name: '大樹快車', look: '野性邊境', style: 'nige', tier: 'B', need: [1160, 1285, 95, 230], date: '2022-06-27', own: 'VICTORY SHOT！', evo: ['瞄準射擊喔！', 'Frontier Spirit'], why: '固有：第 3～5 名，彎道上加速。' },
 		{ name: '大樹快車', look: 'Baa Baa Patisserie', style: 'senkou', tier: 'SS', date: '2027-05-30', own: 'Have S\'more Love!', evo: ['飛奔而出Sheepy！', 'Sheep Stampede!'], why: '固有：第 2～8 名，序盤提速。' },

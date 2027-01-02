@@ -135,9 +135,9 @@ export const plan: Plan = {
 		{ name: '迷人景致', look: 'Heroína Inocente', style: 'oikomi', tier: 'S', date: '2027-03-19', own: 'To Our Vista', evo: ['真誠的光輝', '兩人的約定抵達之時'], why: '固有中盤大幅往前，兩個進化在一哩都有效。' },
 		{ name: '放聲歡呼', look: '微笑哩有我的路！', style: 'oikomi', tier: 'S', date: '2026-07-12', own: '¡Qué alegría!', evo: ['響徹萬哩的歡呼聲', '盡全力上哩！！'], why: '改跑追也強。' },
 		{ name: '杜蘭達爾', look: 'Chevalier fidèle', style: 'oikomi', tier: 'B', need: [840, 910, 45, 155], date: '2026-01-23', own: 'Lame de vent', evo: ['吹響角笛的轟雷', '忠誠的韋蘭迪夫'], why: '進化加速是全場最高。' },
-		{ name: '無聲鈴鹿', look: '無聲純真', style: 'nige', tier: 'B', date: '2022-06-27', own: '不會讓出領先的景色……！', evo: ['異次元逃亡者', '最大集中'], why: '自帶防出遅和終盤加速。' },
+		{ name: '無聲鈴鹿', look: '無聲純真', style: 'nige', tier: 'B', big: [[1200, 1405, 120, 315], ['1800＋4 個金回', '1800＋5 個金回', 95, 335]], date: '2022-06-27', own: '不會讓出領先的景色……！', evo: ['異次元逃亡者', '最大集中'], why: '自帶防出遅和終盤加速。' },
 		{ name: '極峰', look: 'Le beau sommet', style: 'nige', tier: 'B', date: '2026-09-13', own: 'Queen\'s Rebirth', evo: ['「因為我是姊姊嘛」', '不屈不撓的女王'], why: '自帶「磐石的架式」，搶位強。' },
-		{ name: '大德太陽', look: 'Joyful Jamboree!', style: 'nige', tier: 'B', need: [1180, 1310, 105, 245], date: '2025-07-31', own: '混搭嗨起來！', evo: ['領先潮流☆', '一哩神，爆☆誕'], why: '自帶「先發必勝」。' }
+		{ name: '大德太陽', look: 'Joyful Jamboree!', style: 'nige', tier: 'B', need: [1180, 1310, 105, 245], big: [[1080, 1175, 55, 200], ['1800＋4 個金回', '1800＋4 個金回', 100, 350]], date: '2025-07-31', own: '混搭嗨起來！', evo: ['領先潮流☆', '一哩神，爆☆誕'], why: '自帶「先發必勝」。' }
 	],
 	accel: '0.6～0.8',
 	accels: {

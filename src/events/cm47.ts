@@ -118,9 +118,9 @@ export const plan: Plan = {
 		}
 	},
 	chars: [
-		{ name: '目白善信', look: '飽含真心的馴鹿', style: 'nige', tier: 'B', date: '2025-04-03', own: 'jingle all the way', evo: ['北風一蹴', '聖誕☆快樂↑派對'], why: '固有：第 1 名，跑完 40% 後提速加加速。' },
-		{ name: '目白善信', look: 'Line Breakthrough', style: 'nige', tier: 'B', date: '2023-09-21', own: '遙遙領先之道', evo: ['不得了吧？', '神速領頭的心得'], why: '固有：賽程過半提速。' },
-		{ name: '神業', look: 'Miracle Author', style: 'nige', tier: 'B', date: '2027-05-19', own: '想像×創造＝∞', evo: ['精進提升！', '緊急再版'], why: '固有：第 1～6 名，中盤前半提速。' },
+		{ name: '目白善信', look: '飽含真心的馴鹿', style: 'nige', tier: 'B', big: [['1800＋6 個金回', '1800＋6 個金回', 180, 470], ['1800＋8 個金回', '1800＋8 個以上的金回', 0, 0]], date: '2025-04-03', own: 'jingle all the way', evo: ['北風一蹴', '聖誕☆快樂↑派對'], why: '固有：第 1 名，跑完 40% 後提速加加速。' },
+		{ name: '目白善信', look: 'Line Breakthrough', style: 'nige', tier: 'B', big: [['1800＋6 個金回', '1800＋6 個金回', 180, 470], ['1800＋8 個金回', '1800＋8 個以上的金回', 0, 0]], date: '2023-09-21', own: '遙遙領先之道', evo: ['不得了吧？', '神速領頭的心得'], why: '固有：賽程過半提速。' },
+		{ name: '神業', look: 'Miracle Author', style: 'nige', tier: 'B', big: [['1800＋6 個金回', '1800＋6 個金回', 180, 470], ['1800＋8 個金回', '1800＋8 個以上的金回', 0, 0]], date: '2027-05-19', own: '想像×創造＝∞', evo: ['精進提升！', '緊急再版'], why: '固有：第 1～6 名，中盤前半提速。' },
 		{ name: '重砲', look: '搖滾☆MewMeow', style: 'nige', tier: 'B', date: '2026-02-02', own: 'HOP STEP♪LOCK ON!', evo: ['順風☆先走一步囉', '駕駛艙魔術師'], why: '固有：第 1～3 名，要超車，提速。' },
 		{ name: '北部玄駒', look: '償願謝幕之花', style: 'nige', tier: 'B', date: '2025-05-01', own: '成為大家的我！', evo: ['吉兆驚天！臥龍勇往', '飛越萬里嘿呀！'], why: '固有：第 1～5 名，中盤以前提速。' },
 		{ name: '成田路', look: 'Celestial Road', style: 'senkou', tier: 'S', need: ['1800＋5 個金回', '1800＋5 個金回', 170, 610], date: '2026-04-01', own: 'Joy to the World', evo: ['漆黑的夜路也由我來照亮！'], why: '固有：第 2～5 名，跑完 45% 後提速。' },

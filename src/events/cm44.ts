@@ -118,8 +118,8 @@ export const plan: Plan = {
 		}
 	},
 	chars: [
-		{ name: '神業', look: 'Miracle Author', style: 'nige', tier: 'B', date: '2027-05-19', own: '想像×創造＝∞', evo: ['精進提升！', '緊急再版'], why: '固有：第 1～6 名，中盤前半提速。' },
-		{ name: '雙渦輪', look: '暴衝！渦輪引擎', style: 'nige', tier: 'B', need: [1560, 1690, 135, 465], date: '2024-06-27', own: '引擎全開！大噴射！', evo: ['1000萬%輸出！！', '跟上渦輪吧──！'], why: '固有：跑完 34% 後提速。' },
+		{ name: '神業', look: 'Miracle Author', style: 'nige', tier: 'B', big: [[1560, '1700＋1 個金回', 65, 225], ['1700＋4 個金回', '1700＋5 個金回', 105, 270]], date: '2027-05-19', own: '想像×創造＝∞', evo: ['精進提升！', '緊急再版'], why: '固有：第 1～6 名，中盤前半提速。' },
+		{ name: '雙渦輪', look: '暴衝！渦輪引擎', style: 'nige', tier: 'B', need: [1560, 1690, 135, 465], big: [[1580, '1700＋1 個金回', 60, 225], ['1700＋4 個金回', '1700＋5 個金回', 110, 275]], date: '2024-06-27', own: '引擎全開！大噴射！', evo: ['1000萬%輸出！！', '跟上渦輪吧──！'], why: '固有：跑完 34% 後提速。' },
 		{ name: '杏目', look: 'The Changer', style: 'senkou', tier: 'SS', date: '2027-06-24', own: 'Peerless Heroine', evo: ['The Next Phase', '篤定的勝利'], why: '固有：第 1～5 名，中盤提速。' },
 		{ name: '時代創世', look: '璀璨的編纂者', style: 'senkou', tier: 'S', date: '2026-10-15', own: 'Weaving History', evo: ['永永無窮', '創世的一頁'], why: '固有：跑完 40% 後提速。' },
 		{ name: '貴婦人', look: 'Regina dei fiori', style: 'senkou', tier: 'S', date: '2025-12-27', own: '烈華的洗禮', evo: ['──請讓開', 'Power Am I'], why: '固有：第 1～5 名，彎道上提速。' },

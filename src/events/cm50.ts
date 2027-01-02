@@ -116,7 +116,7 @@ export const plan: Plan = {
 	},
 	chars: [
 		{ name: '青雲天空', look: '岸邊的善變亮橙', style: 'nige', tier: 'B', date: '2027-11-27', own: '放鬆心情委身海風吧', evo: ['優閒度過假期♪', '夏風領跑者'], why: '固有：中盤提速，衝刺時再加速。' },
-		{ name: '神業', look: 'Miracle Author', style: 'nige', tier: 'B', date: '2027-05-19', own: '想像×創造＝∞', evo: ['精進提升！', '緊急再版'], why: '固有：第 1～6 名，中盤前半提速。' },
+		{ name: '神業', look: 'Miracle Author', style: 'nige', tier: 'B', big: [['1800＋1 個金回', '1800＋1 個金回', 140, 495], ['1800＋5 個金回', '1800＋6 個金回', 95, 295]], date: '2027-05-19', own: '想像×創造＝∞', evo: ['精進提升！', '緊急再版'], why: '固有：第 1～6 名，中盤前半提速。' },
 		{ name: '杏目', look: 'The Changer', style: 'senkou', tier: 'SS', date: '2027-06-24', own: 'Peerless Heroine', evo: ['The Next Phase', '篤定的勝利'], why: '固有：第 1～5 名，中盤提速。' },
 		{ name: '魯道夫象徵', look: 'Adamant Sovereign', style: 'senkou', tier: 'SS', date: '2028-01-28', own: '固有［Adamant Sovereign］', evo: ['氣勢如虹（魯道夫象徵進化）', '極盡熾烈（魯道夫象徵進化）'], why: '固有：第 1～6 名，終盤提速加加速。' },
 		{ name: '神威啟示', look: "Fate's Chosen Star", style: 'senkou', tier: 'S', date: '2027-12-22', own: '發光！爆炸吧！超新星爆發！', evo: ['星奔光天', '天意的彼端'], why: '固有：賽程過半提速，衝刺時再加速。' },

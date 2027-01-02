@@ -121,7 +121,7 @@ export const plan: Plan = {
 		{ name: '美浦波旁', look: 'MB-19890425', style: 'nige', tier: 'B', need: ['1850＋2 個金回', '1850＋2 個金回', 130, 440], date: '2022-07-11', own: 'G00 1st.F∞;', evo: ['超頻', '跨越困難之人', '1000％輸出！（美浦波旁進化）'], why: '固有：第 1～3 名，最終直線提速。' },
 		{ name: '大和赤驥', look: 'Cobalt Gale', style: 'nige', tier: 'B', date: '2028-02-23', own: '固有［Cobalt Gale］', evo: ['快手絕藝（大和赤驥進化）', '勝負現在正要開始！（大和赤驥進化）'], why: '固有：第 1～4 名，中盤前半提速。' },
 		{ name: '極峰', look: 'Indigo Anemone', style: 'nige', tier: 'B', date: '2028-04-26', own: '固有［Indigo Anemone］', evo: ['追上去！（極峰進化）', '終盤前段往前（極峰進化）'], why: '固有：中盤提速。' },
-		{ name: '神業', look: 'Miracle Author', style: 'nige', tier: 'B', date: '2027-05-19', own: '想像×創造＝∞', evo: ['精進提升！', '緊急再版'], why: '固有：第 1～6 名，中盤前半提速。' },
+		{ name: '神業', look: 'Miracle Author', style: 'nige', tier: 'B', big: [['1850＋2 個金回', '1850＋2 個金回', 145, 490], ['1850＋6 個金回', '1850＋6 個金回', 120, 425]], date: '2027-05-19', own: '想像×創造＝∞', evo: ['精進提升！', '緊急再版'], why: '固有：第 1～6 名，中盤前半提速。' },
 		{ name: '杏目', look: 'The Changer', style: 'senkou', tier: 'S', date: '2027-06-24', own: 'Peerless Heroine', evo: ['The Next Phase', '篤定的勝利'], why: '固有：第 1～5 名，中盤提速。' },
 		{ name: '神鷹', look: '神鷹☆Número 1', style: 'senkou', tier: 'S', date: '2022-06-27', own: '勝利者☆飛身撲', evo: ['鷹之眼', '游刃有餘的表現', '怪鳥翱翔'], why: '固有：第 1～2 名，最終直線提速加加速。' },
 		{ name: '魯道夫象徵', look: 'Adamant Sovereign', style: 'senkou', tier: 'S', date: '2028-01-28', own: '固有［Adamant Sovereign］', evo: ['氣勢如虹（魯道夫象徵進化）', '極盡熾烈（魯道夫象徵進化）'], why: '固有：第 1～6 名，終盤提速加加速。' },

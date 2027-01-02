@@ -118,8 +118,8 @@ export const plan: Plan = {
 	},
 	chars: [
 		{ name: '青雲天空', look: '岸邊的善變亮橙', style: 'nige', tier: 'SS', date: '2027-11-27', own: '放鬆心情委身海風吧', evo: ['優閒度過假期♪', '夏風領跑者'], why: '固有：中盤提速，衝刺時再加速。' },
-		{ name: '葛城榮主', look: '雅號．墨龍', style: 'nige', tier: 'S', date: '2026-04-30', evo: ['伏龍覺醒', '身披曙光'], why: '依日服同場評級。' },
-		{ name: '神業', look: 'Miracle Author', style: 'nige', tier: 'A', date: '2027-05-19', own: '想像×創造＝∞', evo: ['精進提升！', '緊急再版'], why: '固有：第 1～8 名，中盤前半提速。' },
+		{ name: '葛城榮主', look: '雅號．墨龍', style: 'nige', tier: 'S', big: [[1660, '1800＋1 個金回', 125, 280], ['1800＋4 個金回', '1800＋5 個金回', 105, 340]], date: '2026-04-30', evo: ['伏龍覺醒', '身披曙光'], why: '依日服同場評級。' },
+		{ name: '神業', look: 'Miracle Author', style: 'nige', tier: 'A', big: [[1660, '1800＋1 個金回', 125, 280], ['1800＋4 個金回', '1800＋5 個金回', 105, 340]], date: '2027-05-19', own: '想像×創造＝∞', evo: ['精進提升！', '緊急再版'], why: '固有：第 1～8 名，中盤前半提速。' },
 		{ name: '重砲', look: '搖滾☆MewMeow', style: 'nige', tier: 'A', date: '2026-02-02', own: 'HOP STEP♪LOCK ON!', evo: ['駕駛艙魔術師'], why: '固有：第 1～3 名，要超車，提速。' },
 		{ name: '北部玄駒', look: '壓軸好戲・慶鶴之志', style: 'nige', tier: 'B', date: '2024-05-02', own: '吉兆驚天大放送！', evo: ['一起飛向未來吧！', '必勝的開場白！'], why: '固有：第 1～3 名，終盤彎道提速加加速。' },
 		{ name: '杏目', look: 'The Changer', style: 'senkou', tier: 'S', need: [1200, 1355, 120, 295], date: '2027-06-24', own: 'Peerless Heroine', evo: ['The Next Phase', '篤定的勝利'], why: '固有：第 1～6 名，中盤提速。不能帶本人的支援卡，要換掉。' },
